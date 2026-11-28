@@ -34,3 +34,6 @@
 | H04 | העלאה למאגר הציבורי ו־Draft PR | IMPLEMENTED | Draft PR #1: https://github.com/Chillinglife3/here-and-now-continuity/pull/1; לא מוזג |
 | F02 | GARDEN בפרטי הפעילות ובבקשת הצטרפות | TESTED | בעל הפרויקט אהב את הסבב הראשון, בדיקות ב־TEST_RESULTS |
 | F03 | עיצוב GARDEN ל־ORBIT ולפיד | TESTED | מוכן לסקירה בענף design/garden-discovery |
+
+## GARDEN 9 · מסך הבית הבוטני
+F04 | צפיפות מסך הבית ושפה בוטנית לפי הייחוס החדש | TESTED | ענף design/garden-botanical, צילומי נייד ודסקטופ מוכנים לסקירה.
