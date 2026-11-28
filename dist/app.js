@@ -29,8 +29,6 @@ function render() {
   const world = $('#world');
   world.classList.toggle('showing-orbit', view === 'orbit' && list.length > 0);
   $('#resultCount').textContent = list.length === 1 ? 'פעילות אחת לדוגמה' : `${list.length} פעילויות לדוגמה`;
-  $('#modeNote').textContent = mode === 'near' ? 'לפי אזור בלבד, לא מרחק' :
-    mode === 'now' ? 'זמין עכשיו או בקרוב' : 'סדר לדוגמה';
   $('#emptyBtn').textContent = emptyMode ? 'חזרה לפעילויות הדגמה' : 'התנסות במצב ללא פעילות';
 
   if (!list.length) {
@@ -57,7 +55,7 @@ function render() {
       <li>
         <button class="feed-item ${post.id === selected ? 'chosen' : ''}" data-post="${esc(post.id)}"
           aria-pressed="${post.id === selected}">
-          <span class="mini ${esc(post.family)}" aria-hidden="true">${activityIcon(post)}</span>
+          <span class="mini ${esc(post.family)}" aria-hidden="true">${discoveryIcon(post)}</span>
           <span class="feed-copy">
             <span class="feed-type">${post.type === 'NEED' ? 'בקשה' : 'הצעה'}</span>
             <strong>${esc(post.title)}</strong>
@@ -67,20 +65,17 @@ function render() {
         </button>
       </li>`).join('')}</ul>`;
   } else {
-    const slots = [[29, 27, 26], [75, 28, 25], [24, 65, 24], [76, 69, 24], [53, 86, 19], [53, 13, 19]];
+    const slots = [[55, 19, 29], [79, 43, 25], [23, 31, 27], [73, 73, 26], [23, 66, 26], [45, 88, 22]];
     world.innerHTML = `
       <div class="orbit">
-        <svg class="rings" viewBox="0 0 500 500" aria-hidden="true">
-          <circle cx="250" cy="250" r="90"/><circle cx="250" cy="250" r="160"/><circle cx="250" cy="250" r="221"/>
-        </svg>
-        <div class="center"><span aria-hidden="true">◎</span>כאן אני</div>
+        <div class="center" aria-label="כאן אני"><span class="person-icon" aria-hidden="true"></span></div>
         ${list.slice(0, slots.length).map((post, index) => {
           const [x, y, width] = slots[index];
           const type = post.type === 'NEED' ? 'בקשה' : 'הצעה';
           return `<button class="bubble ${esc(post.family)} ${post.id === selected ? 'chosen' : ''}"
             data-post="${esc(post.id)}" style="left:${x}%;top:${y}%;width:${width}%;aspect-ratio:1"
             aria-pressed="${post.id === selected}" aria-label="${esc(post.title)}, ${type}, ${esc(post.time)}">
-            <span class="icon" aria-hidden="true">${activityIcon(post)}</span>
+            <span class="icon" aria-hidden="true">${discoveryIcon(post)}</span>
             <strong>${esc(post.short || post.title)}</strong>
             <small>${type} · ${esc(post.time)}</small>
           </button>`;
@@ -93,16 +88,47 @@ function render() {
     button.onclick = () => {
       selected = button.dataset.post;
       render();
-      if (innerWidth < 741) {
-        $('#activity-title').focus({preventScroll: true});
-        const reduceMotion = state.reduce || matchMedia('(prefers-reduced-motion: reduce)').matches;
-        $('#detail').scrollIntoView({behavior: reduceMotion ? 'instant' : 'smooth', block: 'start'});
-      } else {
-        $$('[data-post]').find(item => item.dataset.post === selected)?.focus({preventScroll: true});
+      if (view === 'feed' && innerWidth < 741) {
+        showActivityDetail();
+        return;
       }
+      $$('[data-post]').find(item => item.dataset.post === selected)?.focus({preventScroll: true});
     };
   });
+  renderSelectionPreview();
   renderDetail();
+}
+
+function renderSelectionPreview() {
+  const preview = $('#selectionPreview');
+  const post = visible().find(item => item.id === selected);
+  preview.hidden = !post || view !== 'orbit';
+  if (preview.hidden) {
+    preview.replaceChildren();
+    return;
+  }
+
+  preview.innerHTML = `
+    <button id="selectionDetails" class="selection-details" aria-describedby="selection-meta">
+      <span class="selection-icon" aria-hidden="true">${discoveryIcon(post)}</span>
+      <span><strong>${esc(post.title)}</strong><small id="selection-meta">${esc(post.time)} · ${esc(post.area)}</small></span>
+      <span class="selection-arrow" aria-hidden="true">‹</span>
+    </button>`;
+  $('#selectionDetails').onclick = showActivityDetail;
+}
+
+function showActivityDetail() {
+  $('#activity-title').focus({preventScroll: true});
+  const reduceMotion = state.reduce || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  $('#detail').scrollIntoView({behavior: reduceMotion ? 'instant' : 'smooth', block: 'start'});
+}
+
+const discoveryIconIds = ['coffee', 'basket', 'drill', 'walk', 'plants', 'english'];
+
+function discoveryIcon(post) {
+  const index = discoveryIconIds.indexOf(post.id);
+  if (index < 0) return activityIcon(post);
+  return `<i class="drawn-icon" style="--icon-position:${index * 20}%"></i>`;
 }
 
 function activityIcon(post) {

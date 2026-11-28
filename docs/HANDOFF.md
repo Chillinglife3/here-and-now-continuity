@@ -38,3 +38,6 @@ node tests/logic.test.cjs
 
 ## קליטה מרוחקת הושלמה
 התוצרים זמינים בענף intake/project-handoff. מסמך ביקורת: https://github.com/Chillinglife3/here-and-now-continuity/pull/1 — Draft, ללא מיזוג. main מכיל בסיס בלבד.
+
+## GARDEN 9 · מסך הבית הבוטני
+הייחוס החדש למסך הבית נשמר ב־[garden-9-home-reference.jpg](design/garden-9-home-reference.jpg). גרסת הסקירה מרכזת חיפוש, פרסום ו־ORBIT בראש הדף. בחירה ב־ORBIT מעדכנת כרטיס קצר מתחתיו, והכרטיס פותח את פרטי הפעילות הקיימים.
