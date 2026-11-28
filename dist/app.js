@@ -19,21 +19,94 @@ function toast(t){$('#toast').textContent=t;$('#toast').classList.add('visible')
 function modal(html){$('#modal').removeAttribute('aria-labelledby');$('#modalBody').innerHTML=html;if(!$('#modal').open)$('#modal').showModal()}
 function close(){ $('#modal').close() }
 $('#closeModal').onclick=close;$('#modal').addEventListener('click',e=>{if(e.target===$('#modal')){const r=e.target.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)close()}});
-function render(){document.body.classList.toggle('reduce-motion',state.reduce);$('#areaName').textContent=state.area;$('#badge').textContent=state.connections.filter(c=>['PENDING','ACCEPTED'].includes(c.status)).length||'';const list=visible();if(!list.some(p=>p.id===selected))selected=list[0]?.id;$('#resultCount').textContent=`${list.length} כוונות לדוגמה ${query?'בתוצאות החיפוש':'באזור שבחרת'}`;$('#modeNote').textContent=mode==='near'?'לפי אזור בלבד, לא מרחק':mode==='now'?'זמין עכשיו או בקרוב':'סדר הדגמה, ללא דירוג אישי';$('#emptyBtn').textContent=emptyMode?'חזרה לפעילויות הדגמה':'התנסות במצב ללא פעילות';if(!list.length){$('#world').innerHTML='<div class="empty"><span>◎</span><h3>יש מקום לרצון שלך.</h3><p>כרגע אין כוונות שמתאימות לבחירה שלך. אפשר להרחיב את החיפוש או להיות הראשונים לפרסם.</p><button id="resetFilters" class="secondary">הרחבת החיפוש</button><button id="emptyPublish" class="primary">פרסום כוונה חדשה</button></div>';$('#resetFilters').onclick=()=>{emptyMode=false;query='';$('#search').value='';state.area='ראשון לציון';mode='you';setMode();save();render()};$('#emptyPublish').onclick=()=>create();}else if(view==='feed'){$('#world').innerHTML='<div class="feed">'+list.map(p=>`<button class="feed-item ${selected===p.id?'chosen':''}" data-post="${esc(p.id)}"><span class="mini ${p.family}">${p.icon}</span><span><strong>${esc(p.title)}</strong><small>${p.type==='NEED'?'בקשה':'הצעה'} · ${esc(p.time)} · ${esc(p.area)}</small></span></button>`).join('')+'</div>'}else{const slots=[[30,27,26],[76,28,25],[25,65,25],[76,70,24],[53,87,19],[53,10,18]];$('#world').innerHTML='<div class="orbit"><svg class="rings" viewBox="0 0 500 500" aria-hidden="true"><circle cx="250" cy="250" r="100"/><circle cx="250" cy="250" r="172"/><circle cx="250" cy="250" r="236"/></svg><div class="center"><span>◎</span>כאן אני</div>'+list.slice(0,6).map((p,i)=>{let [x,y,w]=slots[i];return `<button class="bubble ${p.family} ${p.id===selected?'chosen':''}" data-post="${esc(p.id)}" style="left:${x}%;top:${y}%;width:${w}%;aspect-ratio:1" aria-pressed="${p.id===selected}" aria-label="${esc(p.title)}, ${p.type==='NEED'?'בקשה':'הצעה'}, ${esc(p.time)}"><span class="icon" aria-hidden="true">${p.icon}</span><strong>${esc(p.short||p.title)}</strong><small>${p.type==='NEED'?'בקשה':'הצעה'} · ${esc(p.time)}</small></button>`}).join('')+'</div>'+(list.length>6?'<p class="fine">מוצגות 6 כוונות. כל התוצאות זמינות ברשימה.</p>':'')}
-$$('[data-post]').forEach(button => {
-  button.onclick = () => {
-    selected = button.dataset.post;
-    render();
-    if (innerWidth < 741) {
-      $('#activity-title').focus({preventScroll: true});
-      const reduceMotion = state.reduce || matchMedia('(prefers-reduced-motion: reduce)').matches;
-      $('#detail').scrollIntoView({behavior: reduceMotion ? 'instant' : 'smooth', block: 'start'});
-    } else {
-      $$('[data-post]').find(item => item.dataset.post === selected)?.focus({preventScroll: true});
-    }
-  };
-});
-renderDetail();
+function render() {
+  document.body.classList.toggle('reduce-motion', state.reduce);
+  $('#areaName').textContent = state.area;
+  $('#badge').textContent = state.connections.filter(c => ['PENDING', 'ACCEPTED'].includes(c.status)).length || '';
+  const list = visible();
+  if (!list.some(post => post.id === selected)) selected = list[0]?.id;
+
+  const world = $('#world');
+  world.classList.toggle('showing-orbit', view === 'orbit' && list.length > 0);
+  $('#resultCount').textContent = list.length === 1 ? 'פעילות אחת לדוגמה' : `${list.length} פעילויות לדוגמה`;
+  $('#modeNote').textContent = mode === 'near' ? 'לפי אזור בלבד, לא מרחק' :
+    mode === 'now' ? 'זמין עכשיו או בקרוב' : 'סדר לדוגמה';
+  $('#emptyBtn').textContent = emptyMode ? 'חזרה לפעילויות הדגמה' : 'התנסות במצב ללא פעילות';
+
+  if (!list.length) {
+    world.innerHTML = `<div class="empty">
+      <span aria-hidden="true">◎</span>
+      <h3>לא נמצאו פעילויות</h3>
+      <p>כדאי להרחיב את החיפוש או לפרסם פעילות משלך.</p>
+      <button id="resetFilters" class="secondary">הרחבת החיפוש</button>
+      <button id="emptyPublish" class="primary">פרסום כוונה חדשה</button>
+    </div>`;
+    $('#resetFilters').onclick = () => {
+      emptyMode = false;
+      query = '';
+      $('#search').value = '';
+      state.area = 'ראשון לציון';
+      mode = 'you';
+      setMode();
+      save();
+      render();
+    };
+    $('#emptyPublish').onclick = () => create();
+  } else if (view === 'feed') {
+    world.innerHTML = `<ul class="feed">${list.map(post => `
+      <li>
+        <button class="feed-item ${post.id === selected ? 'chosen' : ''}" data-post="${esc(post.id)}"
+          aria-pressed="${post.id === selected}">
+          <span class="mini ${esc(post.family)}" aria-hidden="true">${activityIcon(post)}</span>
+          <span class="feed-copy">
+            <span class="feed-type">${post.type === 'NEED' ? 'בקשה' : 'הצעה'}</span>
+            <strong>${esc(post.title)}</strong>
+            <small>${esc(post.time)} · ${esc(post.area)}</small>
+          </span>
+          <span class="feed-arrow" aria-hidden="true">‹</span>
+        </button>
+      </li>`).join('')}</ul>`;
+  } else {
+    const slots = [[29, 27, 26], [75, 28, 25], [24, 65, 24], [76, 69, 24], [53, 86, 19], [53, 13, 19]];
+    world.innerHTML = `
+      <div class="orbit">
+        <svg class="rings" viewBox="0 0 500 500" aria-hidden="true">
+          <circle cx="250" cy="250" r="90"/><circle cx="250" cy="250" r="160"/><circle cx="250" cy="250" r="221"/>
+        </svg>
+        <div class="center"><span aria-hidden="true">◎</span>כאן אני</div>
+        ${list.slice(0, slots.length).map((post, index) => {
+          const [x, y, width] = slots[index];
+          const type = post.type === 'NEED' ? 'בקשה' : 'הצעה';
+          return `<button class="bubble ${esc(post.family)} ${post.id === selected ? 'chosen' : ''}"
+            data-post="${esc(post.id)}" style="left:${x}%;top:${y}%;width:${width}%;aspect-ratio:1"
+            aria-pressed="${post.id === selected}" aria-label="${esc(post.title)}, ${type}, ${esc(post.time)}">
+            <span class="icon" aria-hidden="true">${activityIcon(post)}</span>
+            <strong>${esc(post.short || post.title)}</strong>
+            <small>${type} · ${esc(post.time)}</small>
+          </button>`;
+        }).join('')}
+      </div>
+      ${list.length > slots.length ? '<p class="fine">מוצגות 6 כוונות. כל התוצאות זמינות ברשימה.</p>' : ''}`;
+  }
+
+  $$('[data-post]').forEach(button => {
+    button.onclick = () => {
+      selected = button.dataset.post;
+      render();
+      if (innerWidth < 741) {
+        $('#activity-title').focus({preventScroll: true});
+        const reduceMotion = state.reduce || matchMedia('(prefers-reduced-motion: reduce)').matches;
+        $('#detail').scrollIntoView({behavior: reduceMotion ? 'instant' : 'smooth', block: 'start'});
+      } else {
+        $$('[data-post]').find(item => item.dataset.post === selected)?.focus({preventScroll: true});
+      }
+    };
+  });
+  renderDetail();
+}
+
+function activityIcon(post) {
+  return post.id === 'basket' ? '🏀' : esc(post.icon);
 }
 
 function activitySummary(post, titleId, heading) {
@@ -47,7 +120,7 @@ function activitySummary(post, titleId, heading) {
       </div>
       <div class="garden-art" aria-hidden="true">
         <span class="garden-leaves"></span>
-        <span class="garden-icon">${post.id === 'basket' ? '🏀' : esc(post.icon)}</span>
+        <span class="garden-icon">${activityIcon(post)}</span>
       </div>
     </div>
     <dl class="garden-facts">
@@ -88,7 +161,13 @@ function renderDetail() {
   $('#blockBtn').onclick = () => block(post);
 }
 
-function setMode(){$$('[data-mode]').forEach(b=>b.classList.toggle('active',b.dataset.mode===mode))}
+function setMode() {
+  $$('[data-mode]').forEach(button => {
+    const active = button.dataset.mode === mode;
+    button.classList.toggle('active', active);
+    button.setAttribute('aria-pressed', String(active));
+  });
+}
 $$('[data-mode]').forEach(b=>b.onclick=()=>{mode=b.dataset.mode;setMode();render()});$('#orbitView').onclick=()=>switchView('orbit');$('#feedView').onclick=()=>switchView('feed');function switchView(v){view=v;$('#orbitView').classList.toggle('selected',v==='orbit');$('#feedView').classList.toggle('selected',v==='feed');$('#orbitView').setAttribute('aria-pressed',v==='orbit');$('#feedView').setAttribute('aria-pressed',v==='feed');render()}
 $('#searchForm').onsubmit=e=>{e.preventDefault();query=$('#search').value.trim();render()};$('#search').oninput=()=>{query=$('#search').value.trim();render()};$('#emptyBtn').onclick=()=>{emptyMode=!emptyMode;render()};$('#needBtn').onclick=()=>create('NEED');$('#offerBtn').onclick=()=>create('OFFER');$('#publishNav').onclick=()=>create();$('#homeNav').onclick=()=>{close();scrollTo({top:0,behavior:state.reduce?'auto':'smooth'})};$('#discoverNav').onclick=()=>{$('#search').focus();scrollTo({top:0,behavior:'auto'})};$('#messagesNav').onclick=messages;$('#profileNav').onclick=profile;$('#profileBtn').onclick=profile;
 $('#areaBtn').onclick=()=>{modal('<h2 class="modal-head">איפה בא לך להתחבר?</h2><p class="modal-sub">בחירת אזור משוער. אין צורך בגישה למיקום שלך.</p><label for="areaSelect">אזור הפעילות</label><select id="areaSelect">'+['ראשון לציון','רקפות','נחלת יהודה','חולון','אונליין'].map(a=>`<option ${a===state.area?'selected':''}>${a}</option>`).join('')+'</select><div class="form-actions"><button id="saveArea" class="primary">עדכון האזור</button></div>');$('#saveArea').onclick=()=>{state.area=$('#areaSelect').value;save();render();close()}}
@@ -143,4 +222,4 @@ const change=s=>{c.status=s;save();render();connection(id)};if($('#accept'))$('#
 function report(p){modal(`<h2 class="modal-head">דיווח על פרסום</h2><p class="modal-sub">${esc(p.title)}</p><label for="reason">סיבת הדיווח</label><select id="reason"><option>תוכן פוגעני</option><option>חשש להונאה</option><option>חשיפת מידע אישי</option><option>ספאם</option></select><p class="notice">בהתנסות הדיווח נשמר מקומית בלבד. אין צוות תמיכה שמקבל אותו.</p><div class="form-actions"><button class="primary" id="sendReport">שמירת דיווח לדוגמה</button></div>`);$('#sendReport').onclick=()=>{state.reports.push({postId:p.id,reason:$('#reason').value,at:Date.now()});save();close();toast('דיווח ההדגמה נשמר במכשיר')}}
 function block(p){modal(`<h2 class="modal-head">חסימת ${esc(p.person)} בהתנסות?</h2><p class="modal-sub">הפרסום יוסתר וחיבורים קיימים אליו יבוטלו בדפדפן הזה.</p><button class="primary" id="confirmBlock">חסימה</button>`);$('#confirmBlock').onclick=()=>{state.blocked.push(p.id);state.connections.filter(c=>c.postId===p.id&&['PENDING','ACCEPTED'].includes(c.status)).forEach(c=>c.status='CANCELLED');save();render();close();toast('הפרסום הוסתר והחיבורים הפעילים בוטלו')}}
 function profile(){modal(`<h2 class="modal-head">המרחב שלך</h2><p class="modal-sub">משתמש הדגמה · ללא חשבון אמיתי</p><div class="notice">הפעולות נשמרות בדפדפן הזה בלבד. אין התחברות, שרת, שליחת הודעות לאנשים או מנוע AI פעיל.</div><div class="profile-options"><label><input type="checkbox" id="reduceMotion" ${state.reduce?'checked':''}> הפחתת תנועה</label><p class="hint">${state.posts.length} פרסומים שלך · ${state.connections.filter(c=>c.status==='COMPLETED').length} חיבורים שהושלמו בהדגמה</p><button id="myPosts" class="secondary">הפרסומים שלי</button><button id="resetDemo" class="secondary">מחיקת נתוני ההתנסות</button><a class="secondary" href="project.html" target="_blank" rel="noopener">מסמכי הפרויקט והבדיקות</a></div>`);$('#reduceMotion').onchange=e=>{state.reduce=e.target.checked;save();render()};$('#myPosts').onclick=()=>{modal('<h2 class="modal-head">הפרסומים שלי</h2>'+ (state.posts.length?state.posts.map(p=>`<div class="request-card"><h3>${esc(p.title)}</h3><span class="pill">${p.expires>Date.now()?'פעיל בהתנסות':'פג תוקף'}</span><button class="secondary" data-delete="${p.id}">מחיקת פרסום</button></div>`).join(''):'<p>עדיין לא פרסמת כוונות בהתנסות.</p>'));$$('[data-delete]').forEach(b=>b.onclick=()=>{state.posts=state.posts.filter(p=>p.id!==b.dataset.delete);save();render();profile()})};$('#resetDemo').onclick=()=>{modal('<h2 class="modal-head">למחוק את נתוני ההתנסות?</h2><p>הפרסומים, הטיוטה והשיחות המקומיות יימחקו. לא ניתן לשחזר אותם.</p><button class="primary" id="confirmReset">כן, למחוק את נתוני ההתנסות</button>');$('#confirmReset').onclick=()=>{localStorage.removeItem(KEY);state={posts:[],connections:[],blocked:[],reports:[],draft:{},area:'ראשון לציון',reduce:false};draft={};emptyMode=false;query='';$('#search').value='';render();close();toast('נתוני ההתנסות נמחקו')}}}
-render();let lastIds=posts().map(p=>p.id).join(',');setInterval(()=>{const ids=posts().map(p=>p.id).join(',');if(ids!==lastIds){lastIds=ids;render()}},60000);
+setMode();render();let lastIds=posts().map(p=>p.id).join(',');setInterval(()=>{const ids=posts().map(p=>p.id).join(',');if(ids!==lastIds){lastIds=ids;render()}},60000);
