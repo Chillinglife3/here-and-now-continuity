@@ -24,11 +24,13 @@
   <main>
     <section class="intro" aria-labelledby="search-title">
       <h1 id="search-title">מה בא לך עכשיו?</h1>
-      <form id="searchForm" class="search" role="search">
-        <input id="search" aria-label="חיפוש פעילויות" placeholder="חיפוש פעילות" autocomplete="off">
-        <button aria-label="חיפוש"><span class="search-icon" aria-hidden="true"></span></button>
-        <button id="matchStart" class="match-start" type="button">מצאו לי התאמה</button>
-      </form>
+      <div class="find-actions">
+        <form id="searchForm" class="search" role="search">
+          <button aria-label="חיפוש"><span class="search-icon" aria-hidden="true"></span></button>
+          <input id="search" aria-label="חיפוש פעילויות" placeholder="חיפוש פעילות" autocomplete="off">
+        </form>
+        <button id="matchStart" class="match-start" type="button">מצאו לי התאמה <span aria-hidden="true">‹</span></button>
+      </div>
       <div class="intent-actions">
         <button id="needBtn"><span aria-hidden="true">+</span> אני צריך</button>
         <button id="offerBtn"><span aria-hidden="true">+</span> אני מציע</button>

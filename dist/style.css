@@ -1088,21 +1088,134 @@ header,
   }
 }
 
-/* Local workflows */
-.botanical-home .search .match-start {
-  display: block;
-  flex: 0 0 auto;
-  width: auto;
-  height: 33px;
-  margin-inline-end: 3px;
-  padding: 4px 9px;
-  color: #fff;
-  background: var(--plant);
-  border-radius: 999px;
-  font-size: .76rem;
-  font-weight: 750;
+/* Home action groups */
+.botanical-home main {
+  --action-gap: 12px;
+  --section-gap: 22px;
+  row-gap: var(--section-gap);
 }
 
+.botanical-home .intro {
+  row-gap: 12px;
+}
+
+.find-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: stretch;
+  gap: var(--action-gap);
+}
+
+.botanical-home .find-actions .search {
+  min-width: 0;
+  min-height: 48px;
+  padding: 2px 4px 2px 11px;
+  border-radius: 14px;
+}
+
+.botanical-home .find-actions .search button {
+  flex-basis: 32px;
+  width: 32px;
+}
+
+.botanical-home .find-actions .search input {
+  font-size: .9rem;
+}
+
+.match-start {
+  min-height: 48px;
+  padding: 6px 13px;
+  border-radius: 14px;
+  background: var(--plant);
+  color: white;
+  font-weight: 800;
+  font-size: .85rem;
+}
+
+.match-start span {
+  margin-inline-start: 5px;
+  font-size: 1.1em;
+}
+
+.botanical-home .intent-actions {
+  gap: var(--action-gap);
+}
+
+.botanical-home .intent-actions button {
+  min-height: 46px;
+  border-radius: 14px;
+}
+
+.botanical-home .intent-actions #offerBtn {
+  background: #fff8eea8;
+  border: 1px solid #788c80;
+  color: var(--plant);
+}
+
+.botanical-home .discovery-controls {
+  border-block-start: 1px solid #e7cdb9;
+  padding-block-start: 9px;
+  margin-block-end: 8px;
+  column-gap: 13px;
+}
+
+.botanical-home .filters {
+  gap: 3px;
+}
+
+.botanical-home .filters button,
+.botanical-home .view-toggle button {
+  min-height: 38px;
+}
+
+.botanical-home #detail {
+  margin-top: 56px;
+}
+
+#selectionPreview {
+  margin-top: 6px;
+}
+
+.botanical-home .bottom-nav {
+  gap: 6px;
+  padding-inline: 9px;
+}
+
+@media (max-width: 740px) {
+  .botanical-home main {
+    --action-gap: 10px;
+    --section-gap: 16px;
+  }
+
+  .botanical-home .intro {
+    row-gap: 10px;
+  }
+
+  .botanical-home .intent-actions {
+    margin-block-start: 2px;
+  }
+
+  .botanical-home #detail {
+    margin-top: 0;
+  }
+}
+
+@media (max-width: 365px) {
+  .match-start {
+    padding-inline: 8px;
+    font-size: .78rem;
+  }
+
+  .match-start span {
+    margin-inline-start: 1px;
+  }
+
+  .botanical-home .discovery-controls {
+    column-gap: 6px;
+  }
+}
+
+/* Local workflows */
 #matchContext { margin-block: 5px 10px; }
 .match-context, .group-progress {
   display: grid;
