@@ -27,6 +27,7 @@
       <form id="searchForm" class="search" role="search">
         <input id="search" aria-label="חיפוש פעילויות" placeholder="חיפוש פעילות" autocomplete="off">
         <button aria-label="חיפוש"><span class="search-icon" aria-hidden="true"></span></button>
+        <button id="matchStart" class="match-start" type="button">מצאו לי התאמה</button>
       </form>
       <div class="intent-actions">
         <button id="needBtn"><span aria-hidden="true">+</span> אני צריך</button>
@@ -45,6 +46,7 @@
           <button id="feedView" aria-pressed="false">רשימה</button>
         </div>
       </div>
+      <div id="matchContext" hidden></div>
       <p id="resultCount" class="visually-hidden" role="status"></p>
       <div id="world"></div>
       <div id="selectionPreview" hidden></div>
@@ -60,13 +62,14 @@
     <button id="discoverNav"><span class="search-icon" aria-hidden="true"></span><span>גילוי</span></button>
     <button id="publishNav" class="publish"><span class="nav-icon" aria-hidden="true">+</span><span>פרסום</span></button>
     <button id="messagesNav"><span class="chat-icon" aria-hidden="true"></span><span>הודעות <b id="badge"></b></span></button>
-    <button id="profileNav"><span class="person-icon" aria-hidden="true"></span><span>פרופיל</span></button>
+    <button id="profileNav"><span class="person-icon" aria-hidden="true"></span><span>שלי</span></button>
   </nav>
   <dialog id="modal">
     <button id="closeModal" class="close" aria-label="סגירה">×</button>
     <div id="modalBody"></div>
   </dialog>
   <div id="toast" role="status" aria-live="polite"></div>
+  <script src="demo-model.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
