@@ -2,3 +2,259 @@
 
 .bubble{overflow:hidden;min-height:0}.bubble strong{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.bubble small{font-size:11px;line-height:1.15}.bubble:nth-last-child(-n+2) .icon{font-size:19px}.bubble:nth-last-child(-n+2) strong{font-size:13px}.bubble:nth-last-child(-n+2){gap:3px;padding:7px}.filters>span{max-width:110px}@media(max-width:740px){.bubble:nth-last-child(-n+2) strong{font-size:11px}.bubble:nth-last-child(-n+2) .icon{font-size:16px}.bubble small{font-size:10px}.bubble:nth-last-child(-n+2) small{font-size:9px}.bubble:nth-last-child(-n+2){gap:2px;padding:5px}}
 @media(max-width:740px){main{padding-top:22px;gap:25px}h1{font-size:36px;margin:10px 0}.intro>p{margin-bottom:17px}.intro>p br:after{content:' '}.intro>p br{display:initial}.brand{white-space:nowrap}.brand small{white-space:normal}.section-top{align-items:start;flex-wrap:wrap}.section-top>div:first-child{min-width:150px}.section-top p{margin-bottom:0}.view-toggle{margin-right:auto}.bubble .icon{display:none}.bubble strong{font-size:14px}.bubble:nth-last-child(-n+2) strong{font-size:12px}.bubble small{font-size:10px}.bubble:nth-last-child(-n+2) small{display:none}.bubble{padding:7px}.filters{flex-wrap:wrap}.filters>span{max-width:none;flex-basis:100%;margin:3px 10px 0;font-size:11px}}@media(max-width:360px){header{padding:0 14px;gap:8px}.brand{font-size:18px}.brand-mark{font-size:30px}.location{padding:8px;font-size:11px}.header-end{display:none}main{padding-inline:16px}.section-top h2{font-size:19px}.view-toggle button{padding:6px;font-size:11px}.section-top>div:first-child{min-width:130px}h1{font-size:32px}.bubble strong{font-size:12px}}
+
+/* GARDEN 9: activity details and the join request. */
+#detail,
+.garden-request {
+  --garden-ink: #153e2e;
+  --garden-muted: #4c5e4d;
+  --garden-peach: #fff3e7;
+  --garden-border: #e8d9c6;
+  --garden-sage: #eeefdc;
+  --garden-action: #a8410f;
+  color: var(--garden-ink);
+  font-family: "Noto Sans Hebrew", Arial, sans-serif;
+  overflow-wrap: anywhere;
+}
+
+#detail,
+dialog:has(.garden-request) {
+  background: #fff3e7;
+  border-color: #e8d9c6;
+}
+
+#detail {
+  scroll-margin-block-start: 12px;
+}
+
+.garden-card {
+  padding: clamp(15px, 1.65vw, 26px);
+}
+
+dialog:has(.garden-request) {
+  width: 480px;
+  border-radius: 28px;
+  padding: clamp(16px, 4vw, 28px);
+}
+
+dialog:has(.garden-request) .close {
+  inset-block-start: 10px;
+  inset-inline-end: 10px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: #153e2e;
+}
+
+.garden-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 26px;
+  font-size: 14px;
+  font-weight: 750;
+}
+
+.garden-request .garden-top {
+  padding-inline-end: 40px;
+}
+
+.garden-top small {
+  background: #f3e3d1;
+  border-radius: 999px;
+  padding: 3px 9px;
+  color: var(--garden-muted);
+  font-size: 12px;
+}
+
+.garden-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 67px;
+  align-items: center;
+  gap: 10px;
+  margin-block: 12px;
+  padding: 14px 10px;
+  background: linear-gradient(155deg, #fce1cd 0%, #fff7e9 80%);
+  border-radius: 20px 20px 32px 18px;
+}
+
+.garden-type {
+  display: inline-block;
+  border-radius: 999px;
+  padding: 3px 10px;
+  background: #ffdaae;
+  color: #6d2c10;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.garden-title {
+  margin: 5px 0 0;
+  font-size: clamp(21px, 2.1vw, 34px);
+  line-height: 1.25;
+  font-weight: 850;
+  letter-spacing: -.035em;
+}
+
+.garden-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 68px;
+  isolation: isolate;
+}
+
+.garden-icon {
+  font-size: 37px;
+  line-height: 1;
+}
+
+.garden-leaves {
+  position: absolute;
+  z-index: -1;
+  inset: 49% 5% 12%;
+  border-radius: 62% 38% 44% 56%;
+  background: #dce5bb;
+  transform: rotate(-13deg);
+}
+
+.garden-leaves::before,
+.garden-leaves::after {
+  content: "";
+  position: absolute;
+  width: 15px;
+  height: 25px;
+  background: #86a477;
+  border-radius: 2px 85% 2px 85%;
+  inset-block-end: 12px;
+}
+
+.garden-leaves::before {
+  inset-inline-start: 0;
+  transform: rotate(55deg);
+}
+
+.garden-leaves::after {
+  inset-inline-end: 0;
+  transform: rotate(-18deg);
+}
+
+.garden-facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  margin: 0 0 10px;
+}
+
+.garden-facts div,
+.garden-person,
+.garden-hint {
+  border-radius: 12px;
+  background: var(--garden-sage);
+}
+
+.garden-facts div {
+  padding: 7px 4px;
+  text-align: center;
+}
+
+.garden-facts dt,
+.garden-person small {
+  color: var(--garden-muted);
+  font-size: 11px;
+}
+
+.garden-facts dd {
+  margin: 3px 0 0;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.garden-person {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 9px;
+  font-size: 14px;
+}
+
+.garden-person > span {
+  display: grid;
+  place-items: center;
+  flex: 0 0 33px;
+  height: 33px;
+  border-radius: 50%;
+  background: #33735a;
+  color: #fff;
+}
+
+.garden-person small {
+  display: block;
+  margin-block-start: 2px;
+}
+
+.garden-description {
+  font-size: 14px;
+  margin: 10px 0;
+}
+
+.garden-primary {
+  min-height: 44px;
+  padding: 10px 14px;
+  border-radius: 999px;
+  background: var(--garden-action);
+  font-weight: 750;
+}
+
+.garden-primary:hover:not(:disabled) {
+  background: #87350c;
+}
+
+.garden-note,
+.garden-hint {
+  color: var(--garden-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.garden-note {
+  margin: 8px 0 0;
+  text-align: center;
+}
+
+.garden-hint {
+  margin: 0;
+  padding: 7px 9px;
+}
+
+.garden-card .safety-actions {
+  margin-top: 3px;
+}
+
+.garden-card .safety-actions button {
+  min-height: 34px;
+}
+
+.garden-request label {
+  margin: 9px 0 5px;
+  font-weight: 700;
+}
+
+.garden-request textarea {
+  min-height: 62px;
+  border-color: #a58f78;
+  margin-block-end: 7px;
+  padding: 8px 10px;
+}
+
+@media (min-width: 741px) and (max-width: 1150px) {
+  #detail {
+    margin-top: 0;
+  }
+}
+
+.garden-title:focus {
+  outline: none;
+}
