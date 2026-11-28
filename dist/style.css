@@ -1087,3 +1087,66 @@ header,
     forced-color-adjust: none;
   }
 }
+
+/* Local workflows */
+.botanical-home .search .match-start {
+  display: block;
+  flex: 0 0 auto;
+  width: auto;
+  height: 33px;
+  margin-inline-end: 3px;
+  padding: 4px 9px;
+  color: #fff;
+  background: var(--plant);
+  border-radius: 999px;
+  font-size: .76rem;
+  font-weight: 750;
+}
+
+#matchContext { margin-block: 5px 10px; }
+.match-context, .group-progress {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--garden-border);
+  background: var(--garden-sage);
+  border-radius: 12px;
+}
+.match-context { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.match-context small, .match-reason, .workflow-item small { display: block; margin-block-start: 3px; }
+.match-context small, .match-reason, .workflow-item small, .group-progress span { font-size: .78rem; }
+.match-reason { color: var(--garden-ink); font-weight: 700; }
+.match-context, .workflow-item, .group-progress { overflow-wrap: anywhere; }
+.match-context .secondary { padding: 7px; font-size: .8rem; }
+.group-progress { margin-block: 9px; }
+.group-progress progress { width: 100%; accent-color: var(--plant); }
+.coordination dt { font-size: .75rem; font-weight: 700; }
+.coordination dd { margin: 1px 0 0; }
+.workflow-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.workflow-grid > div, .workflow-grid .field { min-width: 0; }
+.workflow-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-block: 9px; }
+.workflow-actions .primary { width: auto; }
+.workflow-actions .secondary, .workflow-item .secondary { padding: 8px 10px; font-size: .84rem; }
+.workflow-section { margin-block: 12px; }
+.workflow-section h3 { margin: 0 0 5px; font-size: 1rem; }
+.workflow-list { list-style: none; margin: 0; padding: 0; }
+.workflow-item {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  justify-content: space-between;
+  align-items: center;
+  background: #fff8ed;
+  padding: 8px;
+  border-block-end: 1px solid var(--garden-border);
+}
+.workflow-item .workflow-actions { margin: 0; }
+#postDirections { margin-top: 8px; }
+#postDirections[hidden] { display: none; }
+#requestForm + .workflow-actions { margin-top: 8px; }
+#dialog-title:focus { outline: none; }
+
+@media (max-width: 365px) {
+  .workflow-grid:has(input[type="datetime-local"]) { grid-template-columns: minmax(0, 1fr); }
+  .workflow-actions .primary { width: 100%; }
+}

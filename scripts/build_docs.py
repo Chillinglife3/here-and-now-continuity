@@ -32,6 +32,6 @@ for i,p in enumerate(files):page+=f'<details {"open" if i==0 else ""}><summary>{
 page+='</main></body></html>'
 (root/'dist/project.html').write_text(page)
 with zipfile.ZipFile(root/'dist/here-now-project.zip','w',zipfile.ZIP_DEFLATED) as z:
- for p in [root/'README.md',root/'AGENTS.md',root/'.gitignore',*sorted((root/'docs').glob('*.md')),*sorted((root/'docs/design').glob('*.jpg')),*sorted((root/'tests').glob('*')),*sorted((root/'scripts').glob('*.py')),root/'dist/index.html',root/'dist/app.js',root/'dist/style.css',root/'dist/project.html',*sorted((root/'dist/art').glob('*.webp'))]:
+ for p in [root/'README.md',root/'AGENTS.md',root/'.gitignore',*sorted((root/'docs').glob('*.md')),*sorted((root/'docs/design').glob('*.jpg')),*sorted((root/'tests').glob('*')),*sorted((root/'scripts').glob('*.py')),root/'dist/index.html',root/'dist/app.js',root/'dist/demo-model.js',root/'dist/style.css',root/'dist/project.html',*sorted((root/'dist/art').glob('*.webp'))]:
   z.write(p,str(p.relative_to(root)))
 print(f'Built project.html and ZIP; {len(files)} documents.')

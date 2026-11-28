@@ -18,7 +18,7 @@
 ```sh
 python -m http.server 3000 --bind 127.0.0.1 --directory dist
 node --check dist/app.js
-node tests/logic.test.cjs
+node --test tests/*.cjs
 ```
 
 פתחו http://127.0.0.1:3000 באותה מכונה. אין בכך פריסה ציבורית. Python 3 ו־Node נדרשים; סביבת האימות: Python 3.12.14, Node v24.22.3.
@@ -41,3 +41,6 @@ node tests/logic.test.cjs
 
 ## GARDEN 9 · מסך הבית הבוטני
 הייחוס החדש למסך הבית נשמר ב־[garden-9-home-reference.jpg](design/garden-9-home-reference.jpg). גרסת הסקירה מרכזת חיפוש, פרסום ו־ORBIT בראש הדף. בחירה ב־ORBIT מעדכנת כרטיס קצר מתחתיו, והכרטיס פותח את פרטי הפעילות הקיימים.
+
+## דמו מתקדם
+הענף feature/advanced-demo מכיל התאמות לפי כוונה, פעילות קבוצתית עם סף אישורים ותיאום עזרה והשאלה. נקודת הכניסה להתנסות היא [ADVANCED_DEMO.md](ADVANCED_DEMO.md). מסך ״שלי״ מרכז כוונות פתוחות, פרסומים, בקשות וחיבורים.

@@ -3,18 +3,59 @@ const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const KEY='here-now-prototype-v1';
 const seed=[
-{id:'coffee',title:'קפה ושיחה טובה',short:'קפה ושיחה',text:'יש לי שעה פנויה היום. מי רוצה להיפגש לקפה ולשיחה טובה? נקבע יחד מקום ציבורי באזור.',type:'NEED',family:'purple',icon:'☕',time:'עכשיו',area:'מרכז ראשון',person:'נועה',action:'מתאים לי',capacity:1},
-{id:'basket',title:'חסר לנו שחקן לכדורסל',short:'מי בא לכדורסל?',text:'מחפשים עוד שחקן או שחקנית למשחק ידידותי הערב. כל הרמות מתקבלות. המגרש המדויק יתואם אחרי אישור.',type:'NEED',family:'orange',icon:'◉',time:'היום',area:'ראשון לציון',person:'עומר',action:'אני מצטרף',capacity:2},
-{id:'drill',title:'מקדחה להשאלה',short:'מקדחה להשאלה',text:'יש לי מקדחה פנויה להשאלה עד מחר. אפשר לתאם איסוף והחזרה בשיחה. ללא תשלום.',type:'OFFER',family:'green',icon:'⚒',time:'היום',area:'רקפות',person:'דניאל',action:'אני מעוניין',capacity:1},
-{id:'walk',title:'סיבוב בפארק עם הכלבים',short:'סיבוב עם הכלבים',text:'יוצאים לטיול רגוע בפארק בשעה הקרובה. נעים להכיר שכנים חדשים, גם על ארבע.',type:'NEED',family:'yellow',icon:'♧',time:'בשעה הקרובה',area:'ראשון לציון',person:'מאיה',action:'אני מצטרף',capacity:3},
-{id:'plants',title:'ייחורים מחפשים בית',short:'ייחורים למסירה',text:'כמה ייחורי פוטוס קטנים למסירה באהבה. אפשר גם לקבל טיפ קטן לגידול. האיסוף בתיאום.',type:'OFFER',family:'green',icon:'❋',time:'מחר',area:'נחלת יהודה',person:'רוני',action:'אני מעוניין',capacity:4},
-{id:'english',title:'מתרגלים אנגלית יחד',short:'אנגלית בלי לחץ',text:'חצי שעה של שיחה באנגלית, בלי ציונים ובלי לחץ. אפשר אונליין. מחפשת שותף או שותפה לתרגול.',type:'NEED',family:'blue',icon:'Aa',time:'היום',area:'אונליין',person:'ליה',action:'מתאים לי',capacity:1}];
-let stored={};try{stored=JSON.parse(localStorage.getItem(KEY)||'{}')}catch{}
-let state={posts:stored.posts||[],connections:stored.connections||[],blocked:stored.blocked||[],reports:stored.reports||[],draft:stored.draft||{},area:stored.area||'ראשון לציון',reduce:!!stored.reduce};
+{id:'coffee',category:'coffee',title:'קפה ושיחה טובה',short:'קפה ושיחה',text:'יש לי שעה פנויה היום. מי רוצה להיפגש לקפה ולשיחה טובה? נקבע יחד מקום ציבורי באזור.',type:'NEED',family:'purple',icon:'☕',time:'עכשיו',area:'מרכז ראשון',person:'נועה',action:'מתאים לי',capacity:1},
+{id:'basket',category:'sport',title:'חסר לנו שחקן לכדורסל',short:'מי בא לכדורסל?',text:'מחפשים עוד שחקן או שחקנית למשחק ידידותי הערב. כל הרמות מתקבלות. המגרש המדויק יתואם אחרי אישור.',type:'NEED',family:'orange',icon:'◉',time:'היום',area:'ראשון לציון',person:'עומר',action:'אני מצטרף',capacity:2},
+{id:'drill',category:'loan',title:'מקדחה להשאלה',short:'מקדחה להשאלה',text:'יש לי מקדחה פנויה להשאלה עד מחר. אפשר לתאם איסוף והחזרה בשיחה. ללא תשלום.',type:'OFFER',family:'green',icon:'⚒',time:'היום',area:'רקפות',person:'דניאל',action:'אני מעוניין',capacity:1},
+{id:'walk',category:'outdoors',title:'סיבוב בפארק עם הכלבים',short:'סיבוב עם הכלבים',text:'יוצאים לטיול רגוע בפארק בשעה הקרובה. נעים להכיר שכנים חדשים, גם על ארבע.',type:'NEED',family:'yellow',icon:'♧',time:'בשעה הקרובה',area:'ראשון לציון',person:'מאיה',action:'אני מצטרף',capacity:3},
+{id:'plants',category:'help',title:'ייחורים מחפשים בית',short:'ייחורים למסירה',text:'כמה ייחורי פוטוס קטנים למסירה באהבה. אפשר גם לקבל טיפ קטן לגידול. האיסוף בתיאום.',type:'OFFER',family:'green',icon:'❋',time:'מחר',area:'נחלת יהודה',person:'רוני',action:'אני מעוניין',capacity:4},
+{id:'english',category:'learning',title:'מתרגלים אנגלית יחד',short:'אנגלית בלי לחץ',text:'חצי שעה של שיחה באנגלית, בלי ציונים ובלי לחץ. אפשר אונליין. מחפשת שותף או שותפה לתרגול.',type:'NEED',family:'blue',icon:'Aa',time:'היום',area:'אונליין',person:'ליה',action:'מתאים לי',capacity:1}];
+let stored = {};
+try { stored = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch {}
+function initialState(data = {}) {
+  return {
+    posts: data.posts || [], connections: data.connections || [], intents: data.intents || [],
+    blocked: data.blocked || [], reports: data.reports || [], draft: data.draft || {},
+    area: data.area || 'ראשון לציון', reduce: Boolean(data.reduce),
+  };
+}
+let state = initialState(stored);
+let matchingIntent = null;
+let matchReasons = new Map();
+const {categories, suggestIntent, isOpenStatus, occupiedSeats, isAvailable, groupProgress, rankMatches, coordinationValid} = DemoModel;
 let view='orbit',mode='you',selected='coffee',emptyMode=false,query='',draft=state.draft;
 function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch{toast('האחסון המקומי אינו זמין. השינויים נשמרים רק עד סגירת הדף.')}}
-function posts(){return [...state.posts,...seed].filter(p=>!state.blocked.includes(p.id)&&(!p.expires||p.expires>Date.now()))}
-function visible(){return emptyMode?[]:posts().filter(p=>(mode!=='now'||['עכשיו','בשעה הקרובה'].includes(p.time))&&(state.area==='ראשון לציון'||p.area==='אונליין'||p.area===state.area)&&(!query||`${p.title} ${p.text} ${p.area}`.includes(query)))}
+function allPosts() {
+  return [...state.posts, ...seed];
+}
+
+function posts() {
+  return allPosts().filter(post => !post.cancelled && !state.blocked.includes(post.id) &&
+    (!post.expires || post.expires > Date.now()));
+}
+
+function visible() {
+  if (emptyMode) return [];
+  if (matchingIntent) {
+    const matches = rankMatches(matchingIntent, allPosts(), state.connections, state.blocked, Date.now(), timeWindowFor);
+    matchReasons = new Map(matches.map(match => [match.post.id, match.reason]));
+    return matches.map(match => match.post);
+  }
+  return posts().filter(post =>
+    (mode !== 'now' || ['עכשיו', 'בשעה הקרובה'].includes(post.time)) &&
+    (state.area === 'ראשון לציון' || post.area === 'אונליין' || post.area === state.area) &&
+    (!query || `${post.title} ${post.text} ${post.area}`.includes(query))
+  );
+}
+
+function timeWindowFor(item) {
+  if (item.group) {
+    const start = Date.parse(item.group.start);
+    return {start, end: start + 3600000};
+  }
+  if (item.window) return item.window;
+  return {start: item.time === 'מחר' ? expiry('היום') : Date.now(), end: item.expires ?? expiry(item.time)};
+}
+
 function toast(t){$('#toast').textContent=t;$('#toast').classList.add('visible');clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>$('#toast').classList.remove('visible'),4000)}
 function modal(html){$('#modal').removeAttribute('aria-labelledby');$('#modalBody').innerHTML=html;if(!$('#modal').open)$('#modal').showModal()}
 function close(){ $('#modal').close() }
@@ -26,6 +67,7 @@ function render() {
   const list = visible();
   if (!list.some(post => post.id === selected)) selected = list[0]?.id;
 
+  renderMatchContext(list.length);
   const world = $('#world');
   world.classList.toggle('showing-orbit', view === 'orbit' && list.length > 0);
   $('#resultCount').textContent = list.length === 1 ? 'פעילות אחת לדוגמה' : `${list.length} פעילויות לדוגמה`;
@@ -34,12 +76,14 @@ function render() {
   if (!list.length) {
     world.innerHTML = `<div class="empty">
       <span aria-hidden="true">◎</span>
-      <h3>לא נמצאו פעילויות</h3>
-      <p>כדאי להרחיב את החיפוש או לפרסם פעילות משלך.</p>
+      <h3>${matchingIntent ? 'אין התאמה כרגע' : 'לא נמצאו פעילויות'}</h3>
+      <p>${matchingIntent ? (matchingIntent.window.end <= Date.now() ? 'אפשר לפתוח כוונה חדשה בחלון זמן אחר.' : matchingIntent.id ? 'הכוונה שמורה ב״שלי״. אפשר לבדוק שוב בהמשך.' : 'אפשר לשמור את הכוונה ולבדוק שוב בהמשך.') : 'כדאי להרחיב את החיפוש או לפרסם פעילות משלך.'}</p>
+      ${matchingIntent && !matchingIntent.id && matchingIntent.window.end > Date.now() ? '<button id="keepIntent" class="primary">שמירת כוונה פתוחה</button>' : ''}
       <button id="resetFilters" class="secondary">הרחבת החיפוש</button>
       <button id="emptyPublish" class="primary">פרסום כוונה חדשה</button>
     </div>`;
     $('#resetFilters').onclick = () => {
+      matchingIntent = null;
       emptyMode = false;
       query = '';
       $('#search').value = '';
@@ -50,6 +94,7 @@ function render() {
       render();
     };
     $('#emptyPublish').onclick = () => create();
+    if ($('#keepIntent')) $('#keepIntent').onclick = keepIntent;
   } else if (view === 'feed') {
     world.innerHTML = `<ul class="feed">${list.map(post => `
       <li>
@@ -60,6 +105,7 @@ function render() {
             <span class="feed-type">${post.type === 'NEED' ? 'בקשה' : 'הצעה'}</span>
             <strong>${esc(post.title)}</strong>
             <small>${esc(post.time)} · ${esc(post.area)}</small>
+            ${matchReason(post)}
           </span>
           <span class="feed-arrow" aria-hidden="true">‹</span>
         </button>
@@ -111,7 +157,7 @@ function renderSelectionPreview() {
   preview.innerHTML = `
     <button id="selectionDetails" class="selection-details" aria-describedby="selection-meta">
       <span class="selection-icon" aria-hidden="true">${discoveryIcon(post)}</span>
-      <span><strong>${esc(post.title)}</strong><small id="selection-meta">${esc(post.time)} · ${esc(post.area)}</small></span>
+      <span><strong>${esc(post.title)}</strong><small id="selection-meta">${esc(post.time)} · ${esc(post.area)}</small>${matchReason(post)}</span>
       <span class="selection-arrow" aria-hidden="true">‹</span>
     </button>`;
   $('#selectionDetails').onclick = showActivityDetail;
@@ -158,7 +204,9 @@ function activitySummary(post, titleId, heading) {
       <span aria-hidden="true">${esc(post.person[0])}</span>
       <div><strong>${esc(post.person)}</strong><small>${organizerLabel}</small></div>
     </div>
-    <p class="garden-description">${esc(post.text)}</p>`;
+    <p class="garden-description">${esc(post.text)}</p>
+    ${post.group ? groupSummary(post) : ''}
+    ${matchReason(post)}`;
 }
 
 function renderDetail() {
@@ -173,18 +221,22 @@ function renderDetail() {
   const activeConnection = state.connections.find(item =>
     item.postId === post.id && ['PENDING', 'ACCEPTED'].includes(item.status)
   );
-  const action = post.own ? 'הפרסום שלך' : activeConnection ? 'לצפייה בחיבור' : post.action;
+  const available = isAvailable(post, state.connections, state.blocked, Date.now());
+  const action = post.own ? 'ניהול הפרסום' : activeConnection ? 'לצפייה בחיבור' :
+    available ? post.action : 'כל המקומות תפוסים';
   detail.innerHTML = `
     <div class="garden-card">
       <div class="garden-top"><span>פרטי פעילות</span><small>הדגמה</small></div>
       ${activitySummary(post, 'activity-title', 'h3')}
-      <button id="connectBtn" class="primary garden-primary" ${post.own ? 'disabled' : ''}>${esc(action)}</button>
-      <p class="garden-note">${activeConnection ? 'החיבור נשמר במכשיר הזה בלבד' : 'שיחה נפתחת רק אחרי אישור הדדי'}</p>
-      <div class="safety-actions"><button id="reportBtn">דיווח</button><button id="blockBtn">חסימה</button></div>
+      <button id="connectBtn" class="primary garden-primary" ${!post.own && !activeConnection && !available ? 'disabled' : ''}>${esc(action)}</button>
+      <p class="garden-note">${post.own ? 'בקשות שמתקבלות מופיעות בשלי' : activeConnection ? 'החיבור נשמר במכשיר הזה בלבד' : 'שיחה נפתחת אחרי אישור'}</p>
+      ${post.own ? '' : '<div class="safety-actions"><button id="reportBtn">דיווח</button><button id="blockBtn">חסימה</button></div>'}
     </div>`;
-  $('#connectBtn').onclick = () => activeConnection ? connection(activeConnection.id) : connect(post);
-  $('#reportBtn').onclick = () => report(post);
-  $('#blockBtn').onclick = () => block(post);
+  $('#connectBtn').onclick = () => post.own ? managePost(post.id) : activeConnection ? connection(activeConnection.id) : connect(post);
+  if (!post.own) {
+    $('#reportBtn').onclick = () => report(post);
+    $('#blockBtn').onclick = () => block(post);
+  }
 }
 
 function setMode() {
@@ -194,11 +246,280 @@ function setMode() {
     button.setAttribute('aria-pressed', String(active));
   });
 }
-$$('[data-mode]').forEach(b=>b.onclick=()=>{mode=b.dataset.mode;setMode();render()});$('#orbitView').onclick=()=>switchView('orbit');$('#feedView').onclick=()=>switchView('feed');function switchView(v){view=v;$('#orbitView').classList.toggle('selected',v==='orbit');$('#feedView').classList.toggle('selected',v==='feed');$('#orbitView').setAttribute('aria-pressed',v==='orbit');$('#feedView').setAttribute('aria-pressed',v==='feed');render()}
-$('#searchForm').onsubmit=e=>{e.preventDefault();query=$('#search').value.trim();render()};$('#search').oninput=()=>{query=$('#search').value.trim();render()};$('#emptyBtn').onclick=()=>{emptyMode=!emptyMode;render()};$('#needBtn').onclick=()=>create('NEED');$('#offerBtn').onclick=()=>create('OFFER');$('#publishNav').onclick=()=>create();$('#homeNav').onclick=()=>{close();scrollTo({top:0,behavior:state.reduce?'auto':'smooth'})};$('#discoverNav').onclick=()=>{$('#search').focus();scrollTo({top:0,behavior:'auto'})};$('#messagesNav').onclick=messages;$('#profileNav').onclick=profile;$('#profileBtn').onclick=profile;
-$('#areaBtn').onclick=()=>{modal('<h2 class="modal-head">איפה בא לך להתחבר?</h2><p class="modal-sub">בחירת אזור משוער. אין צורך בגישה למיקום שלך.</p><label for="areaSelect">אזור הפעילות</label><select id="areaSelect">'+['ראשון לציון','רקפות','נחלת יהודה','חולון','אונליין'].map(a=>`<option ${a===state.area?'selected':''}>${a}</option>`).join('')+'</select><div class="form-actions"><button id="saveArea" class="primary">עדכון האזור</button></div>');$('#saveArea').onclick=()=>{state.area=$('#areaSelect').value;save();render();close()}}
-function create(type){draft={type:type||draft.type||'NEED',text:draft.text||'',time:draft.time||'היום',area:draft.area||state.area};modal(`<div class="step">כוונה חדשה · שלב 1 מתוך 2</div><h2 class="modal-head">מה בא לך שיקרה?</h2><p class="modal-sub">כמה מילים מספיקות כדי להתחיל.</p><form id="createForm"><div class="row"><button type="button" id="typeNeed" class="secondary ${draft.type==='NEED'?'selected-type':''}" aria-pressed="${draft.type==='NEED'}">אני צריך משהו</button><button type="button" id="typeOffer" class="secondary ${draft.type==='OFFER'?'selected-type':''}" aria-pressed="${draft.type==='OFFER'}">אני מציע משהו</button></div><label for="intentText">הרצון שלך, במילים שלך</label><textarea id="intentText" maxlength="500" minlength="5" required placeholder="למשל: מחפש שותף לטניס הערב בראשון">${esc(draft.text)}</textarea><p class="hint">בלי טלפון, כתובת מדויקת או פרטים אישיים. הטקסט יוצג בפרסום.</p><div class="row"><div><label for="timeSelect">מתי?</label><select id="timeSelect">${['עכשיו','בשעה הקרובה','היום','מחר'].map(x=>`<option ${draft.time===x?'selected':''}>${x}</option>`).join('')}</select></div><div><label for="postArea">איפה?</label><select id="postArea">${['ראשון לציון','רקפות','נחלת יהודה','אונליין'].map(x=>`<option ${draft.area===x?'selected':''}>${x}</option>`).join('')}</select></div></div><p class="hint">פרסום ידני · ללא AI. הפרטים נבחרים על ידך.</p><p id="createError" class="error" role="alert"></p><div class="form-actions"><button class="primary">לתצוגה מקדימה</button></div></form>`);const capture=()=>{draft={...draft,text:$('#intentText').value,time:$('#timeSelect').value,area:$('#postArea').value};state.draft=draft;save()};$('#typeNeed').onclick=()=>{capture();create('NEED')};$('#typeOffer').onclick=()=>{capture();create('OFFER')};$('#intentText').oninput=capture;$('#timeSelect').onchange=capture;$('#postArea').onchange=capture;$('#createForm').onsubmit=e=>{e.preventDefault();capture();if(draft.text.trim().length<5){$('#createError').textContent='צריך לפחות 5 תווים כדי להבין את הכוונה.';return}if(/(?:\+?972|0[234589])[-\s]?\d[-\d\s]{6,}|[\w.+-]+@[\w.-]+\.[a-z]{2,}/i.test(draft.text)){$('#createError').textContent='נראה שיש בטקסט טלפון או כתובת דוא״ל. הסר אותם לפני הפרסום.';return}preview()}}
-function preview(){const similar=posts().find(p=>draft.text.includes('מקדחה')&&p.id==='drill');modal(`<div class="step">כוונה חדשה · שלב 2 מתוך 2</div><h2 class="modal-head">ככה זה ייראה.</h2><p class="modal-sub">בדיקה קטנה לפני שמוציאים את הרצון לעולם.</p><div class="preview-card"><span class="pill">${draft.type==='NEED'?'בקשה':'הצעה'}</span><h3>${esc(draft.text.slice(0,48))}</h3><p>${esc(draft.text)}</p><p class="hint">${esc(draft.time)} · ${esc(draft.area)} · תשלום לא צוין</p></div>${similar?'<div class="notice">יש כבר מקדחה להשאלה בנתוני ההדגמה. <button id="duplicate">לצפייה בהצעה</button></div>':''}<p class="hint">הפרסום יישמר בדפדפן הזה בלבד. הוא לא יגיע לאנשים אמיתיים. תפוגה: ${draft.time==='עכשיו'||draft.time==='בשעה הקרובה'?'בעוד שעה':draft.time==='מחר'?'בסוף מחר':'בסוף היום'} לפי שעון ישראל.</p><div class="form-actions"><button id="publishConfirm" class="primary">פרסום בהתנסות</button><button id="editDraft" class="secondary">עריכה</button></div>`);$('#editDraft').onclick=()=>create();if(similar)$('#duplicate').onclick=()=>{selected=similar.id;query='';$('#search').value='';emptyMode=false;mode='you';state.area='ראשון לציון';setMode();render();close()};$('#publishConfirm').onclick=()=>{const text=draft.text.trim();const p={id:'local-'+crypto.randomUUID(),title:text.slice(0,48),short:text.slice(0,22),text,type:draft.type,time:draft.time,area:draft.area,person:'אני',own:true,capacity:1,family:'green',icon:'✧',action:'מתאים לי',expires:expiry(draft.time)};state.posts.unshift(p);state.draft={};draft={};selected=p.id;emptyMode=false;query='';$('#search').value='';mode='you';state.area='ראשון לציון';setMode();save();render();close();toast('הכוונה פורסמה בהתנסות המקומית')}}
+$$('[data-mode]').forEach(b=>b.onclick=()=>{matchingIntent=null;mode=b.dataset.mode;setMode();render()});$('#orbitView').onclick=()=>switchView('orbit');$('#feedView').onclick=()=>switchView('feed');function switchView(v){view=v;$('#orbitView').classList.toggle('selected',v==='orbit');$('#feedView').classList.toggle('selected',v==='feed');$('#orbitView').setAttribute('aria-pressed',v==='orbit');$('#feedView').setAttribute('aria-pressed',v==='feed');render()}
+$('#searchForm').onsubmit=e=>{e.preventDefault();matchingIntent=null;query=$('#search').value.trim();render()};$('#search').oninput=()=>{matchingIntent=null;query=$('#search').value.trim();render()};$('#emptyBtn').onclick=()=>{emptyMode=!emptyMode;render()};$('#needBtn').onclick=()=>create('NEED');$('#offerBtn').onclick=()=>create('OFFER');$('#publishNav').onclick=()=>create();$('#homeNav').onclick=()=>{close();scrollTo({top:0,behavior:state.reduce?'auto':'smooth'})};$('#discoverNav').onclick=()=>{$('#search').focus();scrollTo({top:0,behavior:'auto'})};$('#messagesNav').onclick=messages;$('#profileNav').onclick=mySpace;$('#profileBtn').onclick=profile;$('#matchStart').onclick=()=>intentForm($('#search').value);
+$('#areaBtn').onclick=()=>{modal('<h2 class="modal-head">איפה בא לך להתחבר?</h2><p class="modal-sub">בחירת אזור משוער. אין צורך בגישה למיקום שלך.</p><label for="areaSelect">אזור הפעילות</label><select id="areaSelect">'+options(demoAreas, state.area)+'</select><div class="form-actions"><button id="saveArea" class="primary">עדכון האזור</button></div>');$('#saveArea').onclick=()=>{state.area=$('#areaSelect').value;matchingIntent=null;save();render();close()}}
+const demoTimes = ['עכשיו', 'בשעה הקרובה', 'היום', 'מחר'];
+const demoAreas = ['ראשון לציון', 'מרכז ראשון', 'רקפות', 'נחלת יהודה', 'חולון', 'אונליין'];
+
+function options(items, selectedValue) {
+  return items.map(item => {
+    const value = typeof item === 'string' ? item : item.id;
+    const label = typeof item === 'string' ? item : item.label;
+    return `<option value="${esc(value)}" ${selectedValue === value ? 'selected' : ''}>${esc(label)}</option>`;
+  }).join('');
+}
+
+function makeWindow(time) {
+  return {start: time === 'מחר' ? expiry('היום') : Date.now(), end: expiry(time)};
+}
+
+function matchReason(post) {
+  const reason = matchingIntent && matchReasons.get(post.id);
+  return reason ? `<small class="match-reason">${esc(reason)}</small>` : '';
+}
+
+function focusHeading() {
+  const heading = $('#modalBody h2');
+  if (!heading) return;
+  if (!heading.id) heading.id = 'dialog-title';
+  $('#modal').setAttribute('aria-labelledby', heading.id);
+  heading.tabIndex = -1;
+  heading.focus({preventScroll: true});
+}
+
+function intentForm(prefill = '') {
+  modal(`<h2 class="modal-head">מה מתאים לך עכשיו?</h2>
+    <form id="intentMatchForm">
+      <label for="matchText">הכוונה שלך</label>
+      <textarea id="matchText" required minlength="3" maxlength="200" rows="2" placeholder="יש לי שעה פנויה, בא לי קפה">${esc(prefill)}</textarea>
+      <button class="primary">בחירת פרטי ההתאמה</button>
+    </form>`);
+  focusHeading();
+  $('#intentMatchForm').onsubmit = event => {
+    event.preventDefault();
+    const text = $('#matchText').value.trim();
+    if (text.length < 3) return;
+    confirmIntent(text);
+  };
+}
+
+function confirmIntent(text) {
+  const suggested = suggestIntent(text, state.area);
+  modal(`<h2 class="modal-head">פרטי ההתאמה</h2>
+    <p class="modal-sub">${esc(text)}</p>
+    <form id="confirmIntentForm">
+      <label for="matchCategory">מה מחפשים?</label>
+      <select id="matchCategory">${options(categories, suggested.category)}</select>
+      <div id="matchDirection" hidden>
+        <label for="matchType">בקשה או הצעה?</label>
+        <select id="matchType">${options([{id:'NEED',label:'אני צריך עזרה או ציוד'},{id:'OFFER',label:'אני מציע עזרה או ציוד'}], suggested.type)}</select>
+      </div>
+      <div class="workflow-grid">
+        <div><label for="matchTime">מתי?</label><select id="matchTime">${options(demoTimes, suggested.time)}</select></div>
+        <div><label for="matchArea">איפה?</label><select id="matchArea">${options(demoAreas, suggested.area)}</select></div>
+      </div>
+      <div class="form-actions"><button class="primary">להצגת התאמות</button><button type="button" id="editIntentText" class="secondary">עריכת הטקסט</button></div>
+    </form>`);
+  const category = () => categories.find(item => item.id === $('#matchCategory').value);
+  const updateDirection = () => { $('#matchDirection').hidden = category().kind !== 'help'; };
+  updateDirection();
+  $('#matchCategory').onchange = updateDirection;
+  $('#editIntentText').onclick = () => intentForm(text);
+  focusHeading();
+  $('#confirmIntentForm').onsubmit = event => {
+    event.preventDefault();
+    const time = $('#matchTime').value;
+    openMatches({text, time, area: $('#matchArea').value, type: $('#matchType').value,
+      category: category().id, kind: category().kind, window: makeWindow(time)});
+  };
+}
+
+function openMatches(intent) {
+  matchingIntent = intent;
+  emptyMode = false;
+  query = '';
+  $('#search').value = '';
+  mode = 'you';
+  setMode();
+  close();
+  render();
+  $('#matchTitle').focus();
+}
+
+function keepIntent() {
+  if (!matchingIntent || matchingIntent.id || matchingIntent.window.end <= Date.now()) return;
+  matchingIntent = {...matchingIntent, id: crypto.randomUUID()};
+  state.intents.unshift(matchingIntent);
+  save();
+  render();
+  $('#matchTitle').focus();
+  toast('הכוונה נשמרה ב״שלי״');
+}
+
+function renderMatchContext(count) {
+  const context = $('#matchContext');
+  context.hidden = !matchingIntent;
+  if (!matchingIntent) {
+    context.replaceChildren();
+    return;
+  }
+  const intent = matchingIntent;
+  const expired = intent.window.end <= Date.now();
+  context.innerHTML = `<div class="match-context">
+    <div><strong id="matchTitle" tabindex="-1">${expired ? 'הכוונה פגה' : count === 1 ? 'התאמה אחת' : count ? `${count} התאמות` : 'מחפשים התאמה'}</strong>
+    <small>${esc(intent.text)} · ${esc(intent.time)} · ${esc(intent.area)}</small></div>
+    <button id="leaveMatches" class="secondary">לכל הפעילויות</button>
+  </div>`;
+  $('#leaveMatches').onclick = () => {
+    matchingIntent = null;
+    render();
+    $('#matchStart').focus();
+  };
+}
+
+function create(type) {
+  draft = {kind: 'social', type: 'NEED', text: '', time: 'היום', area: state.area, ...draft};
+  if (type) draft.type = type;
+  modal(`<h2 class="modal-head">פרסום חדש</h2>
+    <form id="createForm">
+      <label for="postKind">מה מפרסמים?</label>
+      <select id="postKind">${options([
+        {id: 'social', label: 'כוונה לפעילות'}, {id: 'group', label: 'פעילות קבוצתית'}, {id: 'help', label: 'עזרה או השאלה'}
+      ], draft.kind)}</select>
+      <div class="row" id="postDirections">
+        <button type="button" id="typeNeed" class="secondary ${draft.type === 'NEED' ? 'selected-type' : ''}" aria-pressed="${draft.type === 'NEED'}">אני צריך</button>
+        <button type="button" id="typeOffer" class="secondary ${draft.type === 'OFFER' ? 'selected-type' : ''}" aria-pressed="${draft.type === 'OFFER'}">אני מציע</button>
+      </div>
+      <label for="intentText">תיאור קצר</label>
+      <textarea id="intentText" maxlength="500" minlength="5" rows="2" required placeholder="למשל: מחפש שותפים למשחק כדורסל">${esc(draft.text)}</textarea>
+      <p class="hint">התיאור והאזור מוצגים בגילוי. אפשר לשתף נקודת מפגש אחרי אישור.</p>
+      <div class="workflow-grid">
+        <div><label for="postCategory">קטגוריה</label><select id="postCategory"></select></div>
+        <div><label for="postArea">אזור</label><select id="postArea">${options(demoAreas, draft.area)}</select></div>
+      </div>
+      <div id="windowField">
+        <label for="timeSelect">חלון זמן</label><select id="timeSelect">${options(demoTimes, draft.time)}</select>
+      </div>
+      <div id="groupFields" hidden>
+        <div class="workflow-grid">
+          <div><label for="groupStart">מועד הפעילות</label><input id="groupStart" class="field" type="datetime-local" value="${esc(draft.start)}"></div>
+          <div><label for="groupTarget">משתתפים נוספים</label><input id="groupTarget" class="field" type="number" min="2" max="8" value="${esc(draft.target || 3)}"></div>
+        </div>
+        <label for="groupPlace">נקודת מפגש למאושרים</label>
+        <input id="groupPlace" class="field" maxlength="100" value="${esc(draft.place)}" placeholder="למשל: הכניסה למגרש בבית הספר">
+        <p class="hint">הפעילות תיקבע כשכל המקומות יתמלאו. נקודת המפגש תוצג למאושרים כשהפעילות תיקבע.</p>
+      </div>
+      <p id="createError" class="error" role="alert"></p>
+      <button class="primary">לתצוגה מקדימה</button>
+    </form>`);
+  const field = id => $('#' + id);
+  function setKindFields() {
+    const group = field('postKind').value === 'group';
+    const kind = field('postKind').value === 'help' ? 'help' : 'social';
+    const allowed = categories.filter(item => item.kind === kind);
+    const suggested = suggestIntent(field('intentText').value, state.area).category;
+    const choice = [draft.category, suggested].find(id => allowed.some(item => item.id === id));
+    field('postCategory').innerHTML = options(allowed, choice || (kind === 'help' ? 'help' : 'social'));
+    field('groupFields').hidden = !group;
+    field('postDirections').hidden = group;
+    field('windowField').hidden = group;
+    for (const id of ['groupStart', 'groupTarget', 'groupPlace']) {
+      field(id).required = group;
+      field(id).disabled = !group;
+    }
+  }
+  function capture() {
+    Object.assign(draft, {kind: field('postKind').value, text: field('intentText').value,
+      category: field('postCategory').value, time: field('timeSelect').value, area: field('postArea').value,
+      start: field('groupStart').value, target: field('groupTarget').value, place: field('groupPlace').value});
+    state.draft = draft;
+    save();
+  }
+  setKindFields();
+  const form = $('#createForm');
+  form.oninput = event => {
+    if (event.target === field('postKind') || event.target === field('intentText') && !draft.categoryChosen) setKindFields();
+    if (event.target === field('postCategory')) draft.categoryChosen = true;
+    if (event.target === field('postKind')) {
+      draft.categoryChosen = false;
+      draft.category = '';
+      setKindFields();
+    }
+    capture();
+    if (!draft.categoryChosen) draft.category = '';
+  };
+  for (const [id, direction] of [['typeNeed', 'NEED'], ['typeOffer', 'OFFER']]) {
+    field(id).onclick = () => { capture(); create(direction); };
+  }
+  form.onsubmit = event => {
+    event.preventDefault();
+    capture();
+    const error = field('createError');
+    if (draft.text.trim().length < 5) { error.textContent = 'צריך לפחות 5 תווים.'; return; }
+    if (/(?:\+?972|0[234589])[-\s]?\d[-\d\s]{6,}|[\w.+-]+@[\w.-]+\.[a-z]{2,}/i.test(draft.text)) {
+      error.textContent = 'יש להסיר מספר טלפון או כתובת דוא״ל מהתיאור.'; return;
+    }
+    if (draft.kind === 'group' && (!(Date.parse(draft.start) > Date.now()) || !draft.place.trim())) {
+      error.textContent = 'בחרו מועד עתידי ונקודת מפגש.'; return;
+    }
+    preview();
+  };
+  focusHeading();
+}
+
+function dateLabel(value) {
+  return new Date(value).toLocaleString('he-IL', {dateStyle: 'short', timeStyle: 'short'});
+}
+
+function preview() {
+  const group = draft.kind === 'group';
+  const similar = posts().find(post => draft.text.includes('מקדחה') && post.id === 'drill');
+  modal(`<h2 class="modal-head">תצוגה מקדימה</h2>
+    <div class="preview-card"><h3>${esc(draft.text.slice(0, 48))}</h3><p>${esc(draft.text)}</p>
+      <p>${esc(draft.area)} · ${esc(group ? dateLabel(draft.start) : draft.time)}</p>
+      ${group ? `<p>הפעילות תיקבע אחרי אישור של ${esc(draft.target)} משתתפים נוספים.</p>` : ''}
+    </div>
+    ${similar && draft.type === 'NEED' ? '<p class="notice">יש כבר מקדחה להשאלה בדמו. <button id="duplicate">לצפייה בהצעה</button></p>' : ''}
+    <p class="hint">הפרסום נשמר בדפדפן הזה כחלק מההדגמה.</p>
+    <div class="form-actions"><button id="publishConfirm" class="primary">פרסום בהתנסות</button><button id="editDraft" class="secondary">עריכה</button></div>`);
+  focusHeading();
+  $('#editDraft').onclick = () => create();
+  if ($('#duplicate')) $('#duplicate').onclick = () => showPost('drill');
+  $('#publishConfirm').onclick = () => {
+    if (group && !(Date.parse(draft.start) > Date.now())) { create(); return; }
+    const text = draft.text.trim();
+    const window = makeWindow(draft.time);
+    const post = {
+      id: 'local-' + crypto.randomUUID(), title: text.slice(0, 48), short: text.slice(0, 22), text,
+      type: group ? 'OFFER' : draft.type, time: group ? dateLabel(draft.start) : draft.time,
+      area: draft.area, person: 'אני', own: true, category: draft.category, kind: draft.kind,
+      capacity: group ? Number(draft.target) : 1, family: draft.kind === 'help' ? 'green' : 'orange',
+      icon: draft.kind === 'help' ? '⚒' : '✧', action: 'בקשת הצטרפות', window,
+      expires: group ? Date.parse(draft.start) : window.end,
+    };
+    if (group) post.group = {target: Number(draft.target), start: draft.start, place: draft.place.trim()};
+    state.posts.unshift(post);
+    state.draft = {};
+    draft = {};
+    save();
+    if (group) {
+      render();
+      managePost(post.id);
+    } else {
+      showPost(post.id);
+      toast('הפרסום נוסף להדגמה');
+    }
+  };
+}
+
+function showPost(id) {
+  const post = posts().find(item => item.id === id);
+  if (!post) { toast('הפרסום כבר לא זמין'); return; }
+  selected = id;
+  matchingIntent = null;
+  emptyMode = false;
+  query = '';
+  $('#search').value = '';
+  mode = 'you';
+  state.area = post.area;
+  setMode();
+  save();
+  switchView('feed');
+  close();
+  showActivityDetail();
+}
+
 function expiry(time){if(['עכשיו','בשעה הקרובה'].includes(time))return Date.now()+3600000;const now=new Date();const dp=new Intl.DateTimeFormat('en',{timeZone:'Asia/Jerusalem',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(now);const parts=['year','month','day'].map(k=>Number(dp.find(p=>p.type===k).value));let noon=new Date(Date.UTC(parts[0],parts[1]-1,parts[2]+(time==='מחר'?2:1),0));const tzPart=new Intl.DateTimeFormat('en',{timeZone:'Asia/Jerusalem',timeZoneName:'shortOffset'}).formatToParts(noon).find(p=>p.type==='timeZoneName').value;const off=Number(tzPart.replace('GMT',''));return noon.getTime()-off*3600000}
 function connect(p) {
   modal(`
@@ -223,6 +544,10 @@ function connect(p) {
       item.postId === p.id && ['PENDING', 'ACCEPTED'].includes(item.status)
     );
     if (!request) {
+      if (p.own || !isAvailable(p, state.connections, state.blocked, Date.now())) {
+        $('#request-hint').textContent = 'הפרסום כבר לא זמין להצטרפות.';
+        return;
+      }
       request = {
         id: crypto.randomUUID(), postId: p.id, title: p.title, person: p.person,
         status: 'PENDING', opening: text, messages: [], myDone: false, otherDone: false
@@ -241,11 +566,286 @@ function connect(p) {
     }, {once: true});
   };
 }
+function groupSummary(post, revealPlace = false) {
+  const {approved, target, scheduled} = groupProgress(post, state.connections);
+  return `<div class="group-progress">
+    <strong>${post.cancelled ? 'הפעילות בוטלה' : scheduled ? 'הפעילות נקבעה' : post.expires <= Date.now() ? 'המועד עבר' : 'מתארגנים לפעילות'}</strong>
+    <span>${approved} מתוך ${target} משתתפים נוספים אושרו</span>
+    <progress value="${approved}" max="${target}" aria-label="משתתפים שאושרו"></progress>
+    <span>${esc(dateLabel(post.group.start))}</span>
+    ${revealPlace && scheduled && !post.cancelled ? `<span>נקודת מפגש: ${esc(post.group.place)}</span>` : ''}
+  </div>`;
+}
+
+function mySpace() {
+  const now = Date.now();
+  const intents = state.intents.map(intent => {
+    const active = intent.window.end > now;
+    return `<li class="workflow-item">
+      <div><strong>${esc(intent.text)}</strong><small>${active ? `${esc(intent.time)} · ${esc(intent.area)}` : 'הכוונה פגה'}</small></div>
+      <div class="workflow-actions">
+        ${active ? `<button class="secondary" data-recheck="${esc(intent.id)}">בדיקת התאמות</button>
+          <button class="secondary" data-sim-match="${esc(intent.id)}">דימוי התאמה חדשה</button>` : ''}
+        <button class="secondary" data-remove-intent="${esc(intent.id)}">הסרה</button>
+      </div>
+    </li>`;
+  });
+  const ownPosts = state.posts.filter(post => post.own).map(post => `<li class="workflow-item">
+    <div><strong>${esc(post.title)}</strong><small>${post.cancelled ? 'בוטלה' : post.group ? 'פעילות קבוצתית' : 'פרסום'} · ${esc(post.time)}</small></div>
+    <button class="secondary" data-manage="${esc(post.id)}">פתיחה וניהול</button>
+  </li>`);
+  const requests = state.connections.map(request => `<li class="workflow-item">
+    <div><strong>${esc(request.title)}</strong><small>${esc(request.person)} · ${esc(statusLabel(request))}</small></div>
+    <button class="secondary" data-connection="${esc(request.id)}">${request.status === 'PENDING' ? (request.incoming ? 'טיפול בבקשה' : 'בדיקת בקשה') : 'פתיחת החיבור'}</button>
+  </li>`);
+  modal(`<h2 class="modal-head">שלי</h2><p class="modal-sub">הכוונות, הפעילויות והתיאומים שלך בהדגמה</p>
+    ${workflowSection('כוונות פתוחות', intents, 'כוונות ששמרת מההתאמות יופיעו כאן.')}
+    ${workflowSection('פרסומים ופעילויות', ownPosts, 'אפשר לפתוח פעילות או לפרסם בקשת עזרה.')}
+    ${workflowSection('בקשות ותיאומים', requests, 'בקשות הצטרפות ושיחות שאושרו יופיעו כאן.')}
+    <div class="workflow-actions"><button id="myMatch" class="secondary">חיפוש התאמה</button>
+      <button id="myPublish" class="secondary">פרסום חדש</button><button id="mySettings" class="secondary">הגדרות הדמו</button></div>`);
+  focusHeading();
+  $('#myMatch').onclick = () => intentForm();
+  $('#myPublish').onclick = () => create();
+  $('#mySettings').onclick = profile;
+  $$('[data-manage]').forEach(button => button.onclick = () => managePost(button.dataset.manage));
+  $$('[data-connection]').forEach(button => button.onclick = () => connection(button.dataset.connection));
+  $$('[data-recheck]').forEach(button => button.onclick = () => {
+    const intent = state.intents.find(item => item.id === button.dataset.recheck);
+    if (intent) openMatches(intent);
+  });
+  $$('[data-remove-intent]').forEach(button => button.onclick = () => {
+    if (matchingIntent?.id === button.dataset.removeIntent) matchingIntent = null;
+    state.intents = state.intents.filter(item => item.id !== button.dataset.removeIntent);
+    save();
+    render();
+    mySpace();
+  });
+  $$('[data-sim-match]').forEach(button => button.onclick = () => simulateMatch(button.dataset.simMatch));
+}
+
+function workflowSection(title, items, emptyText) {
+  return `<section class="workflow-section"><h3>${title}</h3>
+    ${items.length ? `<ul class="workflow-list">${items.join('')}</ul>` : `<p class="hint">${emptyText}</p>`}
+  </section>`;
+}
+
+function simulateMatch(id) {
+  const intent = state.intents.find(item => item.id === id);
+  if (!intent || intent.window.end <= Date.now()) { mySpace(); toast('חלון הזמן של הכוונה הסתיים'); return; }
+  if (!state.posts.some(post => post.demoIntentId === id)) {
+    const category = categories.find(item => item.id === intent.category);
+    const type = intent.type === 'NEED' ? 'OFFER' : 'NEED';
+    const title = intent.kind === 'social' ? `${category.label} באזור` :
+      `${category.label} · ${type === 'OFFER' ? 'הצעה' : 'בקשה'}`;
+    state.posts.unshift({id: 'sim-' + crypto.randomUUID(), demoIntentId: id,
+      title, short: category.label, text: 'כוונה משלימה עם דמות לדוגמה.', category: intent.category, kind: intent.kind,
+      type, time: intent.time, area: intent.area, person: 'תמר (הדגמה)', capacity: 1,
+      window: intent.window, expires: intent.window.end, action: 'פתיחת בקשה', family: 'green', icon: '✧'});
+    save();
+  }
+  openMatches(intent);
+}
+
+function managePost(id) {
+  const post = state.posts.find(item => item.id === id && item.own);
+  if (!post) return;
+  const requests = state.connections.filter(item => item.postId === id && item.incoming);
+  const active = isAvailable(post, state.connections, state.blocked, Date.now());
+  const canSimulate = active && (!post.group || requests.filter(item => isOpenStatus(item.status)).length < post.group.target);
+  modal(`<h2 class="modal-head">${esc(post.title)}</h2>
+    <p class="modal-sub">${esc(post.area)} · הפרסום שלי בהדגמה</p>
+    ${post.group ? groupSummary(post, true) : `<p>${esc(post.time)}</p>`}
+    ${workflowSection('בקשות שהתקבלו', requests.map(item => `<li class="workflow-item">
+      <div><strong>${esc(item.person)}</strong><small>${esc(statusLabel(item))}</small></div>
+      <button class="secondary" data-managed-request="${esc(item.id)}">פתיחת בקשה</button></li>`), 'עדיין אין בקשות.')}
+    <div class="workflow-actions">
+      ${canSimulate ? '<button id="simulateApplicant" class="primary">דימוי בקשה חדשה</button>' : ''}
+      ${!post.cancelled && post.expires > Date.now() ? '<button id="cancelPublish" class="secondary">ביטול הפרסום</button>' : ''}
+      <button id="manageBack" class="secondary">חזרה לשלי</button>
+    </div>`);
+  focusHeading();
+  $('#manageBack').onclick = mySpace;
+  $$('[data-managed-request]').forEach(button => button.onclick = () => connection(button.dataset.managedRequest));
+  if ($('#simulateApplicant')) $('#simulateApplicant').onclick = () => {
+    if (!isAvailable(post, state.connections, state.blocked, Date.now())) { managePost(id); return; }
+    const names = ['רותם', 'גילי', 'אורי', 'דנה', 'נועם', 'טל', 'שי', 'הדר'];
+    const name = names[requests.length % names.length];
+    state.connections.push({id: crypto.randomUUID(), postId: id, title: post.title, person: name + ' (הדגמה)',
+      incoming: true, status: 'PENDING', opening: 'היי, זה מתאים לי. אפשר להצטרף?',
+      messages: [], myDone: false, otherDone: false});
+    save();
+    render();
+    managePost(id);
+  };
+  if ($('#cancelPublish')) $('#cancelPublish').onclick = () => confirmCancelPost(post);
+}
+
+function confirmCancelPost(post) {
+  modal(`<h2 class="modal-head">לבטל את הפרסום?</h2>
+    <p>הפרסום יוסר מהגילוי והבקשות הפעילות אליו יבוטלו בהדגמה.</p>
+    <div class="workflow-actions"><button id="confirmCancelPublish" class="primary">ביטול הפרסום</button>
+      <button id="keepPublish" class="secondary">חזרה</button></div>`);
+  focusHeading();
+  $('#keepPublish').onclick = () => managePost(post.id);
+  $('#confirmCancelPublish').onclick = () => {
+    post.cancelled = true;
+    state.connections.filter(item => item.postId === post.id && isOpenStatus(item.status))
+      .forEach(item => { item.status = 'CANCELLED'; });
+    save();
+    render();
+    managePost(post.id);
+  };
+}
+
 function messages(){modal(`<h2 class="modal-head">חיבורים בדרך.</h2><p class="modal-sub">בקשות ושיחות בהתנסות שלך.</p>${state.connections.length?state.connections.map(c=>`<div class="request-card"><span class="pill">${statusLabel(c)}</span><h3>${esc(c.title)}</h3><p>עם ${esc(c.person)} · דמות לדוגמה</p><button class="secondary" data-connection="${c.id}">פתיחת החיבור</button></div>`).join(''):'<div class="empty" style="min-height:220px"><span>◎</span><h3>כאן מתחילים קשרים.</h3><p>בחר פעילות ושלח בקשה. לאחר אישור מדומה תוכל לבדוק את השיחה.</p></div>'}`);$$('[data-connection]').forEach(b=>b.onclick=()=>connection(b.dataset.connection))}
 function statusLabel(c){return({PENDING:'ממתין לאישור',ACCEPTED:c.myDone?'ממתין להשלמה מהצד השני':'החיבור אושר',DECLINED:'הבקשה נדחתה',WITHDRAWN:'הבקשה נמשכה',COMPLETED:'הושלם משני הצדדים',CANCELLED:'החיבור בוטל'})[c.status]||c.status}
-function connection(id){const c=state.connections.find(c=>c.id===id);if(!c)return;modal(`<h2 class="modal-head">${esc(c.person)}</h2><p class="modal-sub">${esc(c.title)} · שיחת הדגמה</p><span class="pill">${statusLabel(c)}</span>${c.status==='PENDING'?`<div class="preview-card"><p>${esc(c.opening)}</p></div><p class="notice">עכשיו אפשר לבדוק את תגובת הצד השני. הכפתורים הבאים מדמים את הפעולה של ${esc(c.person)}.</p><div class="row"><button class="primary" id="accept">דימוי אישור</button><button class="secondary" id="decline">דימוי דחייה</button></div><button id="withdraw" class="secondary" style="margin-top:12px">משיכת הבקשה שלי</button>`:['ACCEPTED','COMPLETED'].includes(c.status)?`<div class="notice">למפגש ראשון עדיף לבחור מקום ציבורי. שתפו פרטי תיאום רק בהסכמה.</div><div class="chat" role="log" aria-label="הודעות בהתנסות">${c.messages.map(m=>`<div class="message ${m.other?'other':''}">${esc(m.text)}</div>`).join('')}</div>${c.status==='ACCEPTED'?`<form id="chatForm" class="chat-form"><input id="chatInput" class="field" aria-label="הודעה חדשה" required maxlength="500" placeholder="נעים להכיר…"><button class="primary">שליחה</button></form><div class="form-actions"><button id="done" class="secondary" ${c.myDone?'disabled':''}>${c.myDone?'סימנת שהחיבור הושלם':'סימון השלמה מצדי'}</button>${c.myDone?'<button id="otherDone" class="primary">דימוי השלמה מהצד השני</button>':''}</div><button id="cancelConnection" class="safety-actions">ביטול החיבור</button>`:'<p class="notice">החיבור הושלם בהדגמה ואושר בשני הצדדים. הוא לא נספר כחיבור אמיתי.</p>'}`:'<p class="notice">החיבור סגור. לא ניתן לשלוח בו הודעות.</p>'}<div class="safety-actions"><button id="backMessages">כל החיבורים</button></div>`);
-const change=s=>{c.status=s;save();render();connection(id)};if($('#accept'))$('#accept').onclick=()=>{const p=posts().find(p=>p.id===c.postId);if(!p){toast('הפרסום כבר אינו זמין');return}c.messages=[{text:c.opening,other:false},{text:'היי! שמחתי לקבל את הבקשה. איפה ומתי יהיה לך נוח? (תגובה מדומה)',other:true}];change('ACCEPTED')};if($('#decline'))$('#decline').onclick=()=>change('DECLINED');if($('#withdraw'))$('#withdraw').onclick=()=>change('WITHDRAWN');if($('#chatForm'))$('#chatForm').onsubmit=e=>{e.preventDefault();const text=$('#chatInput').value.trim();if(!text||c.status!=='ACCEPTED')return;c.messages.push({text,other:false});save();connection(id);$('#chatInput').focus()};if($('#done'))$('#done').onclick=()=>{c.myDone=true;save();connection(id)};if($('#otherDone'))$('#otherDone').onclick=()=>{c.otherDone=true;change('COMPLETED')};if($('#cancelConnection'))$('#cancelConnection').onclick=()=>change('CANCELLED');$('#backMessages').onclick=messages}
+function connection(id) {
+  const request = state.connections.find(item => item.id === id);
+  if (!request) return;
+  const post = allPosts().find(item => item.id === request.postId);
+  const category = post?.category || (post && suggestIntent(post.title + ' ' + post.text, post.area).category);
+  const help = ['help', 'loan'].includes(category);
+  const loan = category === 'loan' || request.coordination?.loan === true;
+  const available = isAvailable(post, state.connections, state.blocked, Date.now());
+  const connected = ['ACCEPTED', 'COMPLETED'].includes(request.status);
+  let content;
+
+  if (request.status === 'PENDING') {
+    content = `<div class="preview-card"><p>${esc(request.opening)}</p></div>
+      ${available ? `<p class="hint">${request.incoming ? 'בקשה ממשתתף מדומה.' : 'אפשר לדמות את תגובת הצד השני.'}</p>
+        <div class="workflow-actions"><button class="primary" id="accept">${request.incoming ? 'אישור הבקשה' : 'דימוי אישור'}</button>
+        <button class="secondary" id="decline">${request.incoming ? 'דחיית הבקשה' : 'דימוי דחייה'}</button></div>` :
+        '<p class="notice" role="status">הפרסום מלא, בוטל או שחלף המועד שלו.</p>'}
+      ${request.incoming ? '' : '<button id="withdraw" class="secondary">משיכת הבקשה שלי</button>'}`;
+  } else if (connected) {
+    content = `${post?.group ? groupSummary(post, true) : ''}
+      ${request.coordination ? coordinationSummary(request.coordination) : ''}
+      ${request.status === 'ACCEPTED' && help && !request.myDone ?
+        `<button id="planCoordination" class="secondary">${request.coordination ? 'עריכת התיאום' : loan ? 'תיאום איסוף והחזרה' : 'תיאום העזרה'}</button>` : ''}
+      <div class="chat" role="log" aria-label="הודעות בהתנסות">
+        ${request.messages.map(item => `<div class="message ${item.other ? 'other' : ''}">${esc(item.text)}</div>`).join('')}
+      </div>
+      ${request.status === 'ACCEPTED' ? `
+        <form id="chatForm" class="chat-form">
+          <input id="chatInput" class="field" aria-label="הודעה חדשה" required maxlength="500" placeholder="מה תרצו לכתוב?">
+          <button class="primary">שליחה</button>
+        </form>
+        <div class="workflow-actions">
+          ${!help || request.coordination ? `<button id="done" class="secondary" ${request.myDone ? 'disabled' : ''}>
+            ${request.myDone ? 'ממתינים לצד השני' : loan ? 'אישור שהציוד הוחזר' : 'סימון השלמה מצדי'}
+          </button>` : '<p class="hint">צריך לקבוע תיאום לפני סימון השלמה.</p>'}
+          ${request.myDone ? '<button id="otherDone" class="primary">דימוי אישור מהצד השני</button>' : ''}
+        </div>
+        <button id="cancelConnection" class="secondary">ביטול החיבור</button>` :
+        '<p class="notice">שני הצדדים אישרו שהחיבור הושלם בהדגמה.</p>'}`;
+  } else {
+    content = '<p class="notice">החיבור סגור.</p>';
+  }
+
+  modal(`<h2 class="modal-head">${esc(request.person)}</h2>
+    <p class="modal-sub">${esc(request.title)} · הדגמה</p>
+    <span class="pill">${esc(statusLabel(request))}</span>
+    ${content}
+    <div class="workflow-actions">
+      ${request.incoming && post?.own ? '<button id="backToPost" class="secondary">ניהול הפרסום</button>' : ''}
+      <button id="backMessages" class="secondary">חזרה לשלי</button>
+    </div>`);
+  focusHeading();
+
+  function change(status) {
+    request.status = status;
+    save();
+    render();
+    connection(id);
+  }
+
+  if ($('#accept')) $('#accept').onclick = () => {
+    if (request.status !== 'PENDING' || !isAvailable(post, state.connections, state.blocked, Date.now())) {
+      connection(id);
+      return;
+    }
+    request.messages = [{text: request.opening, other: Boolean(request.incoming)}];
+    change('ACCEPTED');
+  };
+  if ($('#decline')) $('#decline').onclick = () => change('DECLINED');
+  if ($('#withdraw')) $('#withdraw').onclick = () => change('WITHDRAWN');
+  if ($('#cancelConnection')) $('#cancelConnection').onclick = () => change('CANCELLED');
+  if ($('#planCoordination')) $('#planCoordination').onclick = () => coordinate(request, loan);
+  if ($('#chatForm')) $('#chatForm').onsubmit = event => {
+    event.preventDefault();
+    const text = $('#chatInput').value.trim();
+    if (!text || request.status !== 'ACCEPTED') return;
+    request.messages.push({text, other: false});
+    save();
+    connection(id);
+    $('#chatInput').focus();
+  };
+  if ($('#done')) $('#done').onclick = () => {
+    if (request.status !== 'ACCEPTED' || help && !request.coordination) return;
+    request.myDone = true;
+    save();
+    connection(id);
+  };
+  if ($('#otherDone')) $('#otherDone').onclick = () => {
+    if (request.status !== 'ACCEPTED' || !request.myDone) return;
+    request.otherDone = true;
+    change('COMPLETED');
+  };
+  if ($('#backToPost')) $('#backToPost').onclick = () => managePost(post.id);
+  $('#backMessages').onclick = mySpace;
+}
+
+function coordinationSummary(plan) {
+  return `<dl class="group-progress coordination">
+    <div><dt>${plan.loan ? 'איסוף' : 'מועד העזרה'}</dt><dd>${esc(dateLabel(plan.pickup))}</dd></div>
+    <div><dt>מקום</dt><dd>${esc(plan.place)}</dd></div>
+    ${plan.loan ? `<div><dt>החזרה</dt><dd>${esc(dateLabel(plan.returnAt))}</dd></div>` : ''}
+  </dl>`;
+}
+
+function coordinate(request, loan) {
+  if (request.status !== 'ACCEPTED' || request.myDone) return;
+  const current = request.coordination || {};
+  modal(`<h2 class="modal-head">${loan ? 'תיאום איסוף והחזרה' : 'תיאום העזרה'}</h2>
+    <p class="hint">פרטי התיאום מופיעים בחיבור שאושר.</p>
+    <form id="coordinateForm">
+      <label for="pickupTime">${loan ? 'מועד איסוף' : 'מועד העזרה'}</label>
+      <input class="field" type="datetime-local" id="pickupTime" value="${esc(current.pickup)}" required>
+      <label for="meetingPlace">נקודת מפגש</label>
+      <input class="field" id="meetingPlace" maxlength="100" value="${esc(current.place)}" required>
+      ${loan ? `<label for="returnTime">מועד החזרה</label>
+        <input class="field" type="datetime-local" id="returnTime" value="${esc(current.returnAt)}" required>` : ''}
+      <p id="coordinationError" class="error" role="alert"></p>
+      <div class="workflow-actions"><button class="primary">שמירת תיאום</button>
+        <button class="secondary" type="button" id="backToConnection">חזרה לחיבור</button></div>
+    </form>`);
+  focusHeading();
+  $('#backToConnection').onclick = () => connection(request.id);
+  $('#coordinateForm').onsubmit = event => {
+    event.preventDefault();
+    if (request.status !== 'ACCEPTED' || request.myDone) return;
+    const plan = {pickup: $('#pickupTime').value, place: $('#meetingPlace').value.trim(), returnAt: $('#returnTime')?.value, loan};
+    if (!coordinationValid(plan, loan)) {
+      $('#coordinationError').textContent = loan ? 'בחרו מקום ומועד החזרה אחרי האיסוף.' : 'בחרו מקום ומועד לעזרה.';
+      return;
+    }
+    request.coordination = plan;
+    save();
+    connection(request.id);
+  };
+}
+
 function report(p){modal(`<h2 class="modal-head">דיווח על פרסום</h2><p class="modal-sub">${esc(p.title)}</p><label for="reason">סיבת הדיווח</label><select id="reason"><option>תוכן פוגעני</option><option>חשש להונאה</option><option>חשיפת מידע אישי</option><option>ספאם</option></select><p class="notice">בהתנסות הדיווח נשמר מקומית בלבד. אין צוות תמיכה שמקבל אותו.</p><div class="form-actions"><button class="primary" id="sendReport">שמירת דיווח לדוגמה</button></div>`);$('#sendReport').onclick=()=>{state.reports.push({postId:p.id,reason:$('#reason').value,at:Date.now()});save();close();toast('דיווח ההדגמה נשמר במכשיר')}}
 function block(p){modal(`<h2 class="modal-head">חסימת ${esc(p.person)} בהתנסות?</h2><p class="modal-sub">הפרסום יוסתר וחיבורים קיימים אליו יבוטלו בדפדפן הזה.</p><button class="primary" id="confirmBlock">חסימה</button>`);$('#confirmBlock').onclick=()=>{state.blocked.push(p.id);state.connections.filter(c=>c.postId===p.id&&['PENDING','ACCEPTED'].includes(c.status)).forEach(c=>c.status='CANCELLED');save();render();close();toast('הפרסום הוסתר והחיבורים הפעילים בוטלו')}}
-function profile(){modal(`<h2 class="modal-head">המרחב שלך</h2><p class="modal-sub">משתמש הדגמה · ללא חשבון אמיתי</p><div class="notice">הפעולות נשמרות בדפדפן הזה בלבד. אין התחברות, שרת, שליחת הודעות לאנשים או מנוע AI פעיל.</div><div class="profile-options"><label><input type="checkbox" id="reduceMotion" ${state.reduce?'checked':''}> הפחתת תנועה</label><p class="hint">${state.posts.length} פרסומים שלך · ${state.connections.filter(c=>c.status==='COMPLETED').length} חיבורים שהושלמו בהדגמה</p><button id="myPosts" class="secondary">הפרסומים שלי</button><button id="resetDemo" class="secondary">מחיקת נתוני ההתנסות</button><a class="secondary" href="project.html" target="_blank" rel="noopener">מסמכי הפרויקט והבדיקות</a></div>`);$('#reduceMotion').onchange=e=>{state.reduce=e.target.checked;save();render()};$('#myPosts').onclick=()=>{modal('<h2 class="modal-head">הפרסומים שלי</h2>'+ (state.posts.length?state.posts.map(p=>`<div class="request-card"><h3>${esc(p.title)}</h3><span class="pill">${p.expires>Date.now()?'פעיל בהתנסות':'פג תוקף'}</span><button class="secondary" data-delete="${p.id}">מחיקת פרסום</button></div>`).join(''):'<p>עדיין לא פרסמת כוונות בהתנסות.</p>'));$$('[data-delete]').forEach(b=>b.onclick=()=>{state.posts=state.posts.filter(p=>p.id!==b.dataset.delete);save();render();profile()})};$('#resetDemo').onclick=()=>{modal('<h2 class="modal-head">למחוק את נתוני ההתנסות?</h2><p>הפרסומים, הטיוטה והשיחות המקומיות יימחקו. לא ניתן לשחזר אותם.</p><button class="primary" id="confirmReset">כן, למחוק את נתוני ההתנסות</button>');$('#confirmReset').onclick=()=>{localStorage.removeItem(KEY);state={posts:[],connections:[],blocked:[],reports:[],draft:{},area:'ראשון לציון',reduce:false};draft={};emptyMode=false;query='';$('#search').value='';render();close();toast('נתוני ההתנסות נמחקו')}}}
-setMode();render();let lastIds=posts().map(p=>p.id).join(',');setInterval(()=>{const ids=posts().map(p=>p.id).join(',');if(ids!==lastIds){lastIds=ids;render()}},60000);
+function profile(){modal(`<h2 class="modal-head">המרחב שלך</h2><p class="modal-sub">משתמש הדגמה · ללא חשבון אמיתי</p><div class="notice">הפעולות נשמרות בדפדפן הזה בלבד. אין התחברות, שרת, שליחת הודעות לאנשים או מנוע AI פעיל.</div><div class="profile-options"><label><input type="checkbox" id="reduceMotion" ${state.reduce?'checked':''}> הפחתת תנועה</label><p class="hint">${state.posts.length} פרסומים שלך · ${state.connections.filter(c=>c.status==='COMPLETED').length} חיבורים שהושלמו בהדגמה</p><button id="myPosts" class="secondary">הפרסומים שלי</button><button id="resetDemo" class="secondary">מחיקת נתוני ההתנסות</button><a class="secondary" href="project.html" target="_blank" rel="noopener">מסמכי הפרויקט והבדיקות</a></div>`);$('#reduceMotion').onchange=e=>{state.reduce=e.target.checked;save();render()};$('#myPosts').onclick=()=>{modal('<h2 class="modal-head">הפרסומים שלי</h2>'+ (state.posts.some(p=>p.own)?state.posts.filter(p=>p.own).map(p=>`<div class="request-card"><h3>${esc(p.title)}</h3><span class="pill">${p.expires>Date.now()?'פעיל בהתנסות':'פג תוקף'}</span><button class="secondary" data-delete="${p.id}">מחיקת פרסום</button></div>`).join(''):'<p>עדיין לא פרסמת כוונות בהתנסות.</p>'));$$('[data-delete]').forEach(b=>b.onclick=()=>{state.posts=state.posts.filter(p=>p.id!==b.dataset.delete);state.connections.filter(c=>c.postId===b.dataset.delete&&isOpenStatus(c.status)).forEach(c=>{c.status='CANCELLED'});save();render();profile()})};$('#resetDemo').onclick=()=>{modal('<h2 class="modal-head">למחוק את נתוני ההתנסות?</h2><p>הפרסומים, הטיוטה והשיחות המקומיות יימחקו. לא ניתן לשחזר אותם.</p><button class="primary" id="confirmReset">כן, למחוק את נתוני ההתנסות</button>');$('#confirmReset').onclick=()=>{localStorage.removeItem(KEY);state=initialState();matchingIntent=null;draft={};emptyMode=false;query='';$('#search').value='';render();close();toast('נתוני ההתנסות נמחקו')}}}
+setMode();
+render();
+let lastResults = '';
+setInterval(() => {
+  const results = `${visible().map(post => post.id).join(',')}:${matchingIntent?.window.end <= Date.now()}`;
+  if (results === lastResults) return;
+  if (document.activeElement.closest('#world, #matchContext, #selectionPreview, #detail')) return;
+  lastResults = results;
+  render();
+}, 15000);
