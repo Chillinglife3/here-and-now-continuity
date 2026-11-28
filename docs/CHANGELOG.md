@@ -25,3 +25,5 @@
 
 ## המשכיות בחשבון החדש — 2026-11-28
 אומתה כתיבה במאגר Chillinglife3/here-and-now-continuity; הוכן ענף קליטה ל־Draft PR ועודכן מקור האמת המשותף. אין שינוי בקוד האפליקציה.
+
+- הושלמה ההעלאה לחשבון החדש ונפתח Draft PR #1 ללא מיזוג: https://github.com/Chillinglife3/here-and-now-continuity/pull/1.

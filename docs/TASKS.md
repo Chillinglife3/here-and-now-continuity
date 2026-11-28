@@ -31,5 +31,5 @@
 | H01 | קליטת 33 קובצי הארכיון במבנה המקורי | IMPLEMENTED מקומית | INTAKE; commit יבוא נפרד |
 | H02 | בדיקות תחביר ושש בדיקות לוגיקה | TESTED | TEST_RESULTS — הרצת קליטה |
 | H03 | HANDOFF, הנחיות סוכן ותיעוד GARDEN | IMPLEMENTED | HANDOFF, AGENTS, DECISIONS, DESIGN_SYSTEM |
-| H04 | העלאה למאגר הציבורי ו־Draft PR | IN_PROGRESS | הכתיבה אומתה בחשבון Chillinglife3; בהכנה לביקורת ללא מיזוג |
+| H04 | העלאה למאגר הציבורי ו־Draft PR | IMPLEMENTED | Draft PR #1: https://github.com/Chillinglife3/here-and-now-continuity/pull/1; לא מוזג |
 | F02 | התאמת GARDEN על הקוד הקיים | PLANNED | תמונה התקבלה בשיחה; יש לשמור עותק במאגר; קריטריונים ב־HANDOFF |
