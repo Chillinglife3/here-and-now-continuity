@@ -27,3 +27,6 @@
 אומתה כתיבה במאגר Chillinglife3/here-and-now-continuity; הוכן ענף קליטה ל־Draft PR ועודכן מקור האמת המשותף. אין שינוי בקוד האפליקציה.
 
 - הושלמה ההעלאה לחשבון החדש ונפתח Draft PR #1 ללא מיזוג: https://github.com/Chillinglife3/here-and-now-continuity/pull/1.
+
+## GARDEN 9 · סבב ראשון
+- יושם סבב ראשון של GARDEN 9 בפרטי הפעילות ובבקשת ההצטרפות. נוספו תמונת הייחוס ובדיקת דפדפן בנייד ובדסקטופ.

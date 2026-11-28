@@ -16,12 +16,78 @@ function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch{toast(
 function posts(){return [...state.posts,...seed].filter(p=>!state.blocked.includes(p.id)&&(!p.expires||p.expires>Date.now()))}
 function visible(){return emptyMode?[]:posts().filter(p=>(mode!=='now'||['עכשיו','בשעה הקרובה'].includes(p.time))&&(state.area==='ראשון לציון'||p.area==='אונליין'||p.area===state.area)&&(!query||`${p.title} ${p.text} ${p.area}`.includes(query)))}
 function toast(t){$('#toast').textContent=t;$('#toast').classList.add('visible');clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>$('#toast').classList.remove('visible'),4000)}
-function modal(html){$('#modalBody').innerHTML=html;if(!$('#modal').open)$('#modal').showModal()}
+function modal(html){$('#modal').removeAttribute('aria-labelledby');$('#modalBody').innerHTML=html;if(!$('#modal').open)$('#modal').showModal()}
 function close(){ $('#modal').close() }
 $('#closeModal').onclick=close;$('#modal').addEventListener('click',e=>{if(e.target===$('#modal')){const r=e.target.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)close()}});
 function render(){document.body.classList.toggle('reduce-motion',state.reduce);$('#areaName').textContent=state.area;$('#badge').textContent=state.connections.filter(c=>['PENDING','ACCEPTED'].includes(c.status)).length||'';const list=visible();if(!list.some(p=>p.id===selected))selected=list[0]?.id;$('#resultCount').textContent=`${list.length} כוונות לדוגמה ${query?'בתוצאות החיפוש':'באזור שבחרת'}`;$('#modeNote').textContent=mode==='near'?'לפי אזור בלבד, לא מרחק':mode==='now'?'זמין עכשיו או בקרוב':'סדר הדגמה, ללא דירוג אישי';$('#emptyBtn').textContent=emptyMode?'חזרה לפעילויות הדגמה':'התנסות במצב ללא פעילות';if(!list.length){$('#world').innerHTML='<div class="empty"><span>◎</span><h3>יש מקום לרצון שלך.</h3><p>כרגע אין כוונות שמתאימות לבחירה שלך. אפשר להרחיב את החיפוש או להיות הראשונים לפרסם.</p><button id="resetFilters" class="secondary">הרחבת החיפוש</button><button id="emptyPublish" class="primary">פרסום כוונה חדשה</button></div>';$('#resetFilters').onclick=()=>{emptyMode=false;query='';$('#search').value='';state.area='ראשון לציון';mode='you';setMode();save();render()};$('#emptyPublish').onclick=()=>create();}else if(view==='feed'){$('#world').innerHTML='<div class="feed">'+list.map(p=>`<button class="feed-item ${selected===p.id?'chosen':''}" data-post="${esc(p.id)}"><span class="mini ${p.family}">${p.icon}</span><span><strong>${esc(p.title)}</strong><small>${p.type==='NEED'?'בקשה':'הצעה'} · ${esc(p.time)} · ${esc(p.area)}</small></span></button>`).join('')+'</div>'}else{const slots=[[30,27,26],[76,28,25],[25,65,25],[76,70,24],[53,87,19],[53,10,18]];$('#world').innerHTML='<div class="orbit"><svg class="rings" viewBox="0 0 500 500" aria-hidden="true"><circle cx="250" cy="250" r="100"/><circle cx="250" cy="250" r="172"/><circle cx="250" cy="250" r="236"/></svg><div class="center"><span>◎</span>כאן אני</div>'+list.slice(0,6).map((p,i)=>{let [x,y,w]=slots[i];return `<button class="bubble ${p.family} ${p.id===selected?'chosen':''}" data-post="${esc(p.id)}" style="left:${x}%;top:${y}%;width:${w}%;aspect-ratio:1" aria-pressed="${p.id===selected}" aria-label="${esc(p.title)}, ${p.type==='NEED'?'בקשה':'הצעה'}, ${esc(p.time)}"><span class="icon" aria-hidden="true">${p.icon}</span><strong>${esc(p.short||p.title)}</strong><small>${p.type==='NEED'?'בקשה':'הצעה'} · ${esc(p.time)}</small></button>`}).join('')+'</div>'+(list.length>6?'<p class="fine">מוצגות 6 כוונות. כל התוצאות זמינות ברשימה.</p>':'')}
-$$('[data-post]').forEach(b=>b.onclick=()=>{selected=b.dataset.post;render();if(innerWidth<741)$('#detail').scrollIntoView({behavior:state.reduce?'auto':'smooth',block:'center'})});renderDetail()}
-function renderDetail(){const p=visible().find(p=>p.id===selected);if(!p){$('#detail').hidden=true;return}$('#detail').hidden=false;const c=state.connections.find(c=>c.postId===p.id&&!['WITHDRAWN','DECLINED','CANCELLED','COMPLETED'].includes(c.status));$('#detail').innerHTML=`<div class="detail-art ${p.family}"><span aria-hidden="true">${p.icon}</span></div><div class="detail-body"><div class="kicker"><span>${p.type==='NEED'?'מחפשים חיבור':'משהו טוב לשתף'}</span><span>נתוני הדגמה</span></div><h3>${esc(p.title)}</h3><p>${esc(p.text)}</p><div class="facts"><span>◷ ${esc(p.time)}</span><span>⌖ ${esc(p.area)}</span><span>${p.capacity} מקומות לדוגמה</span></div><div class="person"><i>${esc(p.person[0])}</i><div>${esc(p.person)}<small>${p.own?'פרסום שלך בהתנסות':'דמות לדוגמה · ללא אימות זהות'}</small></div></div><button id="connectBtn" class="primary" ${p.own?'disabled':''}>${p.own?'הפרסום שלך':c?'לצפייה בחיבור':p.action}</button><p class="fine">${c?'החיבור נשמר במכשיר הזה בלבד':'שיחה נפתחת רק אחרי אישור הדדי'}</p><div class="safety-actions"><button id="reportBtn">דיווח</button><button id="blockBtn">חסימה</button></div></div>`;$('#connectBtn').onclick=()=>c?connection(c.id):connect(p);$('#reportBtn').onclick=()=>report(p);$('#blockBtn').onclick=()=>block(p)}
+$$('[data-post]').forEach(button => {
+  button.onclick = () => {
+    selected = button.dataset.post;
+    render();
+    if (innerWidth < 741) {
+      $('#activity-title').focus({preventScroll: true});
+      const reduceMotion = state.reduce || matchMedia('(prefers-reduced-motion: reduce)').matches;
+      $('#detail').scrollIntoView({behavior: reduceMotion ? 'instant' : 'smooth', block: 'start'});
+    } else {
+      $$('[data-post]').find(item => item.dataset.post === selected)?.focus({preventScroll: true});
+    }
+  };
+});
+renderDetail();
+}
+
+function activitySummary(post, titleId, heading) {
+  const organizerLabel = post.own ? 'פרסום שלך בהתנסות' : 'דמות לדוגמה · ללא אימות זהות';
+  const capacity = post.capacity === 1 ? 'מקום אחד' : `${post.capacity} מקומות`;
+  return `
+    <div class="garden-hero">
+      <div>
+        <span class="garden-type">${post.type === 'NEED' ? 'בקשה' : 'הצעה'}</span>
+        <${heading} id="${titleId}" class="garden-title" tabindex="-1">${esc(post.title)}</${heading}>
+      </div>
+      <div class="garden-art" aria-hidden="true">
+        <span class="garden-leaves"></span>
+        <span class="garden-icon">${post.id === 'basket' ? '🏀' : esc(post.icon)}</span>
+      </div>
+    </div>
+    <dl class="garden-facts">
+      <div><dt>מתי</dt><dd>${esc(post.time)}</dd></div>
+      <div><dt>איפה</dt><dd>${esc(post.area)}</dd></div>
+      <div><dt>מקומות לדוגמה</dt><dd>${esc(capacity)}</dd></div>
+    </dl>
+    <div class="garden-person">
+      <span aria-hidden="true">${esc(post.person[0])}</span>
+      <div><strong>${esc(post.person)}</strong><small>${organizerLabel}</small></div>
+    </div>
+    <p class="garden-description">${esc(post.text)}</p>`;
+}
+
+function renderDetail() {
+  const post = visible().find(item => item.id === selected);
+  const detail = $('#detail');
+  detail.hidden = !post;
+  if (!post) {
+    detail.replaceChildren();
+    return;
+  }
+
+  const activeConnection = state.connections.find(item =>
+    item.postId === post.id && ['PENDING', 'ACCEPTED'].includes(item.status)
+  );
+  const action = post.own ? 'הפרסום שלך' : activeConnection ? 'לצפייה בחיבור' : post.action;
+  detail.innerHTML = `
+    <div class="garden-card">
+      <div class="garden-top"><span>פרטי פעילות</span><small>הדגמה</small></div>
+      ${activitySummary(post, 'activity-title', 'h3')}
+      <button id="connectBtn" class="primary garden-primary" ${post.own ? 'disabled' : ''}>${esc(action)}</button>
+      <p class="garden-note">${activeConnection ? 'החיבור נשמר במכשיר הזה בלבד' : 'שיחה נפתחת רק אחרי אישור הדדי'}</p>
+      <div class="safety-actions"><button id="reportBtn">דיווח</button><button id="blockBtn">חסימה</button></div>
+    </div>`;
+  $('#connectBtn').onclick = () => activeConnection ? connection(activeConnection.id) : connect(post);
+  $('#reportBtn').onclick = () => report(post);
+  $('#blockBtn').onclick = () => block(post);
+}
+
 function setMode(){$$('[data-mode]').forEach(b=>b.classList.toggle('active',b.dataset.mode===mode))}
 $$('[data-mode]').forEach(b=>b.onclick=()=>{mode=b.dataset.mode;setMode();render()});$('#orbitView').onclick=()=>switchView('orbit');$('#feedView').onclick=()=>switchView('feed');function switchView(v){view=v;$('#orbitView').classList.toggle('selected',v==='orbit');$('#feedView').classList.toggle('selected',v==='feed');$('#orbitView').setAttribute('aria-pressed',v==='orbit');$('#feedView').setAttribute('aria-pressed',v==='feed');render()}
 $('#searchForm').onsubmit=e=>{e.preventDefault();query=$('#search').value.trim();render()};$('#search').oninput=()=>{query=$('#search').value.trim();render()};$('#emptyBtn').onclick=()=>{emptyMode=!emptyMode;render()};$('#needBtn').onclick=()=>create('NEED');$('#offerBtn').onclick=()=>create('OFFER');$('#publishNav').onclick=()=>create();$('#homeNav').onclick=()=>{close();scrollTo({top:0,behavior:state.reduce?'auto':'smooth'})};$('#discoverNav').onclick=()=>{$('#search').focus();scrollTo({top:0,behavior:'auto'})};$('#messagesNav').onclick=messages;$('#profileNav').onclick=profile;$('#profileBtn').onclick=profile;
@@ -29,7 +95,47 @@ $('#areaBtn').onclick=()=>{modal('<h2 class="modal-head">איפה בא לך לה
 function create(type){draft={type:type||draft.type||'NEED',text:draft.text||'',time:draft.time||'היום',area:draft.area||state.area};modal(`<div class="step">כוונה חדשה · שלב 1 מתוך 2</div><h2 class="modal-head">מה בא לך שיקרה?</h2><p class="modal-sub">כמה מילים מספיקות כדי להתחיל.</p><form id="createForm"><div class="row"><button type="button" id="typeNeed" class="secondary ${draft.type==='NEED'?'selected-type':''}" aria-pressed="${draft.type==='NEED'}">אני צריך משהו</button><button type="button" id="typeOffer" class="secondary ${draft.type==='OFFER'?'selected-type':''}" aria-pressed="${draft.type==='OFFER'}">אני מציע משהו</button></div><label for="intentText">הרצון שלך, במילים שלך</label><textarea id="intentText" maxlength="500" minlength="5" required placeholder="למשל: מחפש שותף לטניס הערב בראשון">${esc(draft.text)}</textarea><p class="hint">בלי טלפון, כתובת מדויקת או פרטים אישיים. הטקסט יוצג בפרסום.</p><div class="row"><div><label for="timeSelect">מתי?</label><select id="timeSelect">${['עכשיו','בשעה הקרובה','היום','מחר'].map(x=>`<option ${draft.time===x?'selected':''}>${x}</option>`).join('')}</select></div><div><label for="postArea">איפה?</label><select id="postArea">${['ראשון לציון','רקפות','נחלת יהודה','אונליין'].map(x=>`<option ${draft.area===x?'selected':''}>${x}</option>`).join('')}</select></div></div><p class="hint">פרסום ידני · ללא AI. הפרטים נבחרים על ידך.</p><p id="createError" class="error" role="alert"></p><div class="form-actions"><button class="primary">לתצוגה מקדימה</button></div></form>`);const capture=()=>{draft={...draft,text:$('#intentText').value,time:$('#timeSelect').value,area:$('#postArea').value};state.draft=draft;save()};$('#typeNeed').onclick=()=>{capture();create('NEED')};$('#typeOffer').onclick=()=>{capture();create('OFFER')};$('#intentText').oninput=capture;$('#timeSelect').onchange=capture;$('#postArea').onchange=capture;$('#createForm').onsubmit=e=>{e.preventDefault();capture();if(draft.text.trim().length<5){$('#createError').textContent='צריך לפחות 5 תווים כדי להבין את הכוונה.';return}if(/(?:\+?972|0[234589])[-\s]?\d[-\d\s]{6,}|[\w.+-]+@[\w.-]+\.[a-z]{2,}/i.test(draft.text)){$('#createError').textContent='נראה שיש בטקסט טלפון או כתובת דוא״ל. הסר אותם לפני הפרסום.';return}preview()}}
 function preview(){const similar=posts().find(p=>draft.text.includes('מקדחה')&&p.id==='drill');modal(`<div class="step">כוונה חדשה · שלב 2 מתוך 2</div><h2 class="modal-head">ככה זה ייראה.</h2><p class="modal-sub">בדיקה קטנה לפני שמוציאים את הרצון לעולם.</p><div class="preview-card"><span class="pill">${draft.type==='NEED'?'בקשה':'הצעה'}</span><h3>${esc(draft.text.slice(0,48))}</h3><p>${esc(draft.text)}</p><p class="hint">${esc(draft.time)} · ${esc(draft.area)} · תשלום לא צוין</p></div>${similar?'<div class="notice">יש כבר מקדחה להשאלה בנתוני ההדגמה. <button id="duplicate">לצפייה בהצעה</button></div>':''}<p class="hint">הפרסום יישמר בדפדפן הזה בלבד. הוא לא יגיע לאנשים אמיתיים. תפוגה: ${draft.time==='עכשיו'||draft.time==='בשעה הקרובה'?'בעוד שעה':draft.time==='מחר'?'בסוף מחר':'בסוף היום'} לפי שעון ישראל.</p><div class="form-actions"><button id="publishConfirm" class="primary">פרסום בהתנסות</button><button id="editDraft" class="secondary">עריכה</button></div>`);$('#editDraft').onclick=()=>create();if(similar)$('#duplicate').onclick=()=>{selected=similar.id;query='';$('#search').value='';emptyMode=false;mode='you';state.area='ראשון לציון';setMode();render();close()};$('#publishConfirm').onclick=()=>{const text=draft.text.trim();const p={id:'local-'+crypto.randomUUID(),title:text.slice(0,48),short:text.slice(0,22),text,type:draft.type,time:draft.time,area:draft.area,person:'אני',own:true,capacity:1,family:'green',icon:'✧',action:'מתאים לי',expires:expiry(draft.time)};state.posts.unshift(p);state.draft={};draft={};selected=p.id;emptyMode=false;query='';$('#search').value='';mode='you';state.area='ראשון לציון';setMode();save();render();close();toast('הכוונה פורסמה בהתנסות המקומית')}}
 function expiry(time){if(['עכשיו','בשעה הקרובה'].includes(time))return Date.now()+3600000;const now=new Date();const dp=new Intl.DateTimeFormat('en',{timeZone:'Asia/Jerusalem',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(now);const parts=['year','month','day'].map(k=>Number(dp.find(p=>p.type===k).value));let noon=new Date(Date.UTC(parts[0],parts[1]-1,parts[2]+(time==='מחר'?2:1),0));const tzPart=new Intl.DateTimeFormat('en',{timeZone:'Asia/Jerusalem',timeZoneName:'shortOffset'}).formatToParts(noon).find(p=>p.type==='timeZoneName').value;const off=Number(tzPart.replace('GMT',''));return noon.getTime()-off*3600000}
-function connect(p){modal(`<h2 class="modal-head">כל חיבור מתחיל במילה.</h2><p class="modal-sub">בקשה ל${esc(p.person)} · ${esc(p.title)}</p><form id="requestForm"><label for="opening">מה תרצה לכתוב?</label><textarea id="opening" required minlength="2" maxlength="300" placeholder="היי, אשמח להצטרף. עדיין רלוונטי?"></textarea><p class="hint">הודעת הפתיחה תצורף לבקשה. רק לאחר אישור תיפתח שיחה. זהו תהליך הדגמה בלבד.</p><button class="primary">שליחת בקשת הדגמה</button></form>`);$('#requestForm').onsubmit=e=>{e.preventDefault();const text=$('#opening').value.trim();if(text.length<2)return;let c=state.connections.find(c=>c.postId===p.id&&['PENDING','ACCEPTED'].includes(c.status));if(!c){c={id:crypto.randomUUID(),postId:p.id,title:p.title,person:p.person,status:'PENDING',opening:text,messages:[],myDone:false,otherDone:false};state.connections.push(c);save()}render();connection(c.id)}}
+function connect(p) {
+  modal(`
+    <section class="garden-request">
+      <div class="garden-top"><span>פרטי פעילות</span><small>הדגמה</small></div>
+      ${activitySummary(p, 'request-title', 'h2')}
+      <form id="requestForm">
+        <p id="request-hint" class="garden-hint">השיחה תיפתח אחרי אישור מדומה. הבקשה נשמרת במכשיר הזה.</p>
+        <label for="opening">הודעה ל${esc(p.person)}</label>
+        <textarea id="opening" required minlength="2" maxlength="300" rows="2"
+          aria-describedby="request-hint" placeholder="היי, אשמח להצטרף. עדיין רלוונטי?"></textarea>
+        <button class="primary garden-primary">שליחת בקשת הצטרפות</button>
+      </form>
+    </section>`);
+  $('#modal').setAttribute('aria-labelledby', 'request-title');
+  $('#request-title').focus({preventScroll: true});
+  $('#requestForm').onsubmit = event => {
+    event.preventDefault();
+    const text = $('#opening').value.trim();
+    if (text.length < 2) return;
+    let request = state.connections.find(item =>
+      item.postId === p.id && ['PENDING', 'ACCEPTED'].includes(item.status)
+    );
+    if (!request) {
+      request = {
+        id: crypto.randomUUID(), postId: p.id, title: p.title, person: p.person,
+        status: 'PENDING', opening: text, messages: [], myDone: false, otherDone: false
+      };
+      state.connections.push(request);
+      save();
+    }
+
+    render();
+    connection(request.id);
+    const title = $('#modalBody .modal-head');
+    title.tabIndex = -1;
+    title.focus();
+    $('#modal').addEventListener('close', () => {
+      if (selected === p.id) $('#connectBtn')?.focus({preventScroll: true});
+    }, {once: true});
+  };
+}
 function messages(){modal(`<h2 class="modal-head">חיבורים בדרך.</h2><p class="modal-sub">בקשות ושיחות בהתנסות שלך.</p>${state.connections.length?state.connections.map(c=>`<div class="request-card"><span class="pill">${statusLabel(c)}</span><h3>${esc(c.title)}</h3><p>עם ${esc(c.person)} · דמות לדוגמה</p><button class="secondary" data-connection="${c.id}">פתיחת החיבור</button></div>`).join(''):'<div class="empty" style="min-height:220px"><span>◎</span><h3>כאן מתחילים קשרים.</h3><p>בחר פעילות ושלח בקשה. לאחר אישור מדומה תוכל לבדוק את השיחה.</p></div>'}`);$$('[data-connection]').forEach(b=>b.onclick=()=>connection(b.dataset.connection))}
 function statusLabel(c){return({PENDING:'ממתין לאישור',ACCEPTED:c.myDone?'ממתין להשלמה מהצד השני':'החיבור אושר',DECLINED:'הבקשה נדחתה',WITHDRAWN:'הבקשה נמשכה',COMPLETED:'הושלם משני הצדדים',CANCELLED:'החיבור בוטל'})[c.status]||c.status}
 function connection(id){const c=state.connections.find(c=>c.id===id);if(!c)return;modal(`<h2 class="modal-head">${esc(c.person)}</h2><p class="modal-sub">${esc(c.title)} · שיחת הדגמה</p><span class="pill">${statusLabel(c)}</span>${c.status==='PENDING'?`<div class="preview-card"><p>${esc(c.opening)}</p></div><p class="notice">עכשיו אפשר לבדוק את תגובת הצד השני. הכפתורים הבאים מדמים את הפעולה של ${esc(c.person)}.</p><div class="row"><button class="primary" id="accept">דימוי אישור</button><button class="secondary" id="decline">דימוי דחייה</button></div><button id="withdraw" class="secondary" style="margin-top:12px">משיכת הבקשה שלי</button>`:['ACCEPTED','COMPLETED'].includes(c.status)?`<div class="notice">למפגש ראשון עדיף לבחור מקום ציבורי. שתפו פרטי תיאום רק בהסכמה.</div><div class="chat" role="log" aria-label="הודעות בהתנסות">${c.messages.map(m=>`<div class="message ${m.other?'other':''}">${esc(m.text)}</div>`).join('')}</div>${c.status==='ACCEPTED'?`<form id="chatForm" class="chat-form"><input id="chatInput" class="field" aria-label="הודעה חדשה" required maxlength="500" placeholder="נעים להכיר…"><button class="primary">שליחה</button></form><div class="form-actions"><button id="done" class="secondary" ${c.myDone?'disabled':''}>${c.myDone?'סימנת שהחיבור הושלם':'סימון השלמה מצדי'}</button>${c.myDone?'<button id="otherDone" class="primary">דימוי השלמה מהצד השני</button>':''}</div><button id="cancelConnection" class="safety-actions">ביטול החיבור</button>`:'<p class="notice">החיבור הושלם בהדגמה ואושר בשני הצדדים. הוא לא נספר כחיבור אמיתי.</p>'}`:'<p class="notice">החיבור סגור. לא ניתן לשלוח בו הודעות.</p>'}<div class="safety-actions"><button id="backMessages">כל החיבורים</button></div>`);
