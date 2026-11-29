@@ -4,7 +4,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const KEY='here-now-prototype-v1';
 const seed=[
 {id:'coffee',category:'coffee',title:'קפה ושיחה טובה',short:'קפה ושיחה',text:'יש לי שעה פנויה היום. מי רוצה להיפגש לקפה ולשיחה טובה? נקבע יחד מקום ציבורי באזור.',type:'NEED',family:'purple',icon:'☕',time:'עכשיו',area:'מרכז ראשון',person:'נועה',action:'מתאים לי',capacity:1},
-{id:'basket',category:'sport',title:'חסר לנו שחקן לכדורסל',short:'מי בא לכדורסל?',text:'מחפשים עוד שחקן או שחקנית למשחק ידידותי הערב. כל הרמות מתקבלות. המגרש המדויק יתואם אחרי אישור.',type:'NEED',family:'orange',icon:'◉',time:'היום',area:'ראשון לציון',person:'עומר',action:'אני מצטרף',capacity:2},
+{id:'basket',category:'sport',title:'חסר לנו שחקן לכדורסל',short:'מי בא לכדורסל?',text:'מחפשים עוד שחקן או שחקנית למשחק ידידותי. כל הרמות מתקבלות. המגרש המדויק יתואם אחרי אישור.',type:'NEED',family:'orange',icon:'◉',time:'היום',area:'ראשון לציון',person:'עומר',action:'אני מצטרף',capacity:2},
 {id:'drill',category:'loan',title:'מקדחה להשאלה',short:'מקדחה להשאלה',text:'יש לי מקדחה פנויה להשאלה עד מחר. אפשר לתאם איסוף והחזרה בשיחה. ללא תשלום.',type:'OFFER',family:'green',icon:'⚒',time:'היום',area:'רקפות',person:'דניאל',action:'אני מעוניין',capacity:1},
 {id:'walk',category:'outdoors',title:'סיבוב בפארק עם הכלבים',short:'סיבוב עם הכלבים',text:'יוצאים לטיול רגוע בפארק בשעה הקרובה. נעים להכיר שכנים חדשים, גם על ארבע.',type:'NEED',family:'yellow',icon:'♧',time:'בשעה הקרובה',area:'ראשון לציון',person:'מאיה',action:'אני מצטרף',capacity:3},
 {id:'plants',category:'help',title:'ייחורים מחפשים בית',short:'ייחורים למסירה',text:'כמה ייחורי פוטוס קטנים למסירה באהבה. אפשר גם לקבל טיפ קטן לגידול. האיסוף בתיאום.',type:'OFFER',family:'green',icon:'❋',time:'מחר',area:'נחלת יהודה',person:'רוני',action:'אני מעוניין',capacity:4},
@@ -15,17 +15,49 @@ function initialState(data = {}) {
   return {
     posts: data.posts || [], connections: data.connections || [], intents: data.intents || [],
     blocked: data.blocked || [], reports: data.reports || [], draft: data.draft || {},
+    waitlist: Array.isArray(data.waitlist) ? data.waitlist : [],
+    demoGame: Number.isFinite(data.demoGame?.start) && Number.isInteger(data.demoGame?.seats) &&
+      data.demoGame.seats >= 0 && data.demoGame.seats <= 2 ? data.demoGame : {start: Date.now() + 45 * 60000, seats: 1},
     area: data.area || 'ראשון לציון', reduce: Boolean(data.reduce),
   };
 }
 let state = initialState(stored);
 let matchingIntent = null;
 let matchReasons = new Map();
-const {categories, suggestIntent, isOpenStatus, occupiedSeats, isAvailable, groupProgress, rankMatches, coordinationValid} = DemoModel;
+const {categories, suggestIntent, isOpenStatus, isAvailable, groupProgress, rankMatches,
+  coordinationValid, inDiscoveryMode, startsSoon, lastSpot, advanceWaitlist} = DemoModel;
 let view='orbit',mode='you',selected='coffee',emptyMode=false,query='',draft=state.draft;
 function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch{toast('האחסון המקומי אינו זמין. השינויים נשמרים רק עד סגירת הדף.')}}
 function allPosts() {
-  return [...state.posts, ...seed];
+  const {start, seats} = state.demoGame;
+  return [...state.posts, ...seed.map(post => post.id === 'basket' ? {
+    ...post, expires: start, time: dateLabel(start),
+    group: {start: new Date(start).toISOString(), target: 2, demoSeats: seats, place: 'שער צפוני של המגרש'},
+  } : post)];
+}
+
+function activeStandby(postId) {
+  return state.waitlist.find(entry => entry.postId === postId &&
+    ['WAITING', 'OFFERED'].includes(entry.status));
+}
+
+function syncWaitlist(now = Date.now()) {
+  let changed = false;
+  for (const id of new Set(state.waitlist.filter(entry =>
+    ['WAITING', 'OFFERED'].includes(entry.status)).map(entry => entry.postId))) {
+    const post = allPosts().find(item => item.id === id) || {id, cancelled: true};
+    changed = advanceWaitlist(post, state.waitlist, state.connections, state.blocked, now) || changed;
+  }
+  if (changed) save();
+  return changed;
+}
+
+function canJoin(post, now = Date.now()) {
+  return isAvailable(post, state.connections, state.blocked, now) && !activeStandby(post.id);
+}
+
+function isLastSpot(post, now = Date.now()) {
+  return lastSpot(post, state.connections, state.blocked, now) && !activeStandby(post.id);
 }
 
 function posts() {
@@ -40,11 +72,11 @@ function visible() {
     matchReasons = new Map(matches.map(match => [match.post.id, match.reason]));
     return matches.map(match => match.post);
   }
-  return posts().filter(post =>
-    (mode !== 'now' || ['עכשיו', 'בשעה הקרובה'].includes(post.time)) &&
-    (state.area === 'ראשון לציון' || post.area === 'אונליין' || post.area === state.area) &&
-    (!query || `${post.title} ${post.text} ${post.area}`.includes(query))
-  );
+  const now = Date.now();
+  return posts().filter(post => inDiscoveryMode(post, mode, state.area, now) &&
+    (!query || `${post.title} ${post.text} ${post.area}`.includes(query)))
+    .sort((left, right) => Number(isLastSpot(right, now) && startsSoon(right, now)) -
+      Number(isLastSpot(left, now) && startsSoon(left, now)));
 }
 
 function timeWindowFor(item) {
@@ -61,9 +93,10 @@ function modal(html){$('#modal').removeAttribute('aria-labelledby');$('#modalBod
 function close(){ $('#modal').close() }
 $('#closeModal').onclick=close;$('#modal').addEventListener('click',e=>{if(e.target===$('#modal')){const r=e.target.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)close()}});
 function render() {
+  syncWaitlist();
   document.body.classList.toggle('reduce-motion', state.reduce);
   $('#areaName').textContent = state.area;
-  $('#badge').textContent = state.connections.filter(c => ['PENDING', 'ACCEPTED'].includes(c.status)).length || '';
+  $('#badge').textContent = state.connections.reduce((count, item) => count + unreadMessages(item), 0) || '';
   const list = visible();
   if (!list.some(post => post.id === selected)) selected = list[0]?.id;
 
@@ -104,7 +137,8 @@ function render() {
           <span class="feed-copy">
             <span class="feed-type">${post.type === 'NEED' ? 'בקשה' : 'הצעה'}</span>
             <strong>${esc(post.title)}</strong>
-            <small>${esc(post.time)} · ${esc(post.area)}</small>
+            <small>${esc(discoveryTime(post))} · ${esc(post.area)}</small>
+            ${lastSpotLabel(post)}
             ${matchReason(post)}
           </span>
           <span class="feed-arrow" aria-hidden="true">‹</span>
@@ -118,12 +152,14 @@ function render() {
         ${list.slice(0, slots.length).map((post, index) => {
           const [x, y, width] = slots[index];
           const type = post.type === 'NEED' ? 'בקשה' : 'הצעה';
+          const single = isLastSpot(post);
           return `<button class="bubble ${esc(post.family)} ${post.id === selected ? 'chosen' : ''}"
             data-post="${esc(post.id)}" style="left:${x}%;top:${y}%;width:${width}%;aspect-ratio:1"
-            aria-pressed="${post.id === selected}" aria-label="${esc(post.title)}, ${type}, ${esc(post.time)}">
+            aria-pressed="${post.id === selected}" aria-label="${esc(post.title)}, ${type}, ${esc(discoveryTime(post))}${single ? ', חסר רק אחד' : ''}">
             <span class="icon" aria-hidden="true">${discoveryIcon(post)}</span>
             <strong>${esc(post.short || post.title)}</strong>
-            <small>${type} · ${esc(post.time)}</small>
+            ${single ? `<span class="orbit-last-spot">חסר רק אחד · <time>${esc(groupClock(post))}</time></span>` :
+              `<small>${type} · ${esc(discoveryTime(post))}</small>`}
           </button>`;
         }).join('')}
       </div>
@@ -145,6 +181,22 @@ function render() {
   renderDetail();
 }
 
+function discoveryTime(post) {
+  if (!post.group) return post.time;
+  const date = new Date(post.group.start);
+  const day = date.toDateString() === new Date().toDateString() ? 'היום' :
+    date.toLocaleDateString('he-IL', {day: 'numeric', month: 'numeric'});
+  return `${day} ב־${groupClock(post)}`;
+}
+
+function groupClock(post) {
+  return new Date(post.group.start).toLocaleTimeString('he-IL', {hour: '2-digit', minute: '2-digit'});
+}
+
+function lastSpotLabel(post) {
+  return isLastSpot(post) ? '<small class="last-spot-label">חסר רק אחד</small>' : '';
+}
+
 function renderSelectionPreview() {
   const preview = $('#selectionPreview');
   const post = visible().find(item => item.id === selected);
@@ -157,7 +209,7 @@ function renderSelectionPreview() {
   preview.innerHTML = `
     <button id="selectionDetails" class="selection-details" aria-describedby="selection-meta">
       <span class="selection-icon" aria-hidden="true">${discoveryIcon(post)}</span>
-      <span><strong>${esc(post.title)}</strong><small id="selection-meta">${esc(post.time)} · ${esc(post.area)}</small>${matchReason(post)}</span>
+      <span><strong>${esc(post.title)}</strong><small id="selection-meta">${esc(discoveryTime(post))} · ${esc(post.area)}</small>${lastSpotLabel(post)}${matchReason(post)}</span>
       <span class="selection-arrow" aria-hidden="true">‹</span>
     </button>`;
   $('#selectionDetails').onclick = showActivityDetail;
@@ -221,18 +273,34 @@ function renderDetail() {
   const activeConnection = state.connections.find(item =>
     item.postId === post.id && ['PENDING', 'ACCEPTED'].includes(item.status)
   );
-  const available = isAvailable(post, state.connections, state.blocked, Date.now());
+  const available = canJoin(post);
+  const standby = !post.own && post.group ? activeStandby(post.id) : null;
   const action = post.own ? 'ניהול הפרסום' : activeConnection ? 'לצפייה בחיבור' :
-    available ? post.action : 'כל המקומות תפוסים';
+    standby?.status === 'OFFERED' ? 'נפתח לך מקום' : standby ? 'רשימת ההמתנה שלי' :
+    available ? post.action : post.group ? 'להצטרפות לרשימת ההמתנה' : 'כל המקומות תפוסים';
   detail.innerHTML = `
     <div class="garden-card">
       <div class="garden-top"><span>פרטי פעילות</span><small>הדגמה</small></div>
       ${activitySummary(post, 'activity-title', 'h3')}
-      <button id="connectBtn" class="primary garden-primary" ${!post.own && !activeConnection && !available ? 'disabled' : ''}>${esc(action)}</button>
+      <button id="connectBtn" class="primary garden-primary" ${!post.own && !activeConnection && !available && !post.group ? 'disabled' : ''}>${esc(action)}</button>
       <p class="garden-note">${post.own ? 'בקשות שמתקבלות מופיעות בשלי' : activeConnection ? 'החיבור נשמר במכשיר הזה בלבד' : 'שיחה נפתחת אחרי אישור'}</p>
       ${post.own ? '' : '<div class="safety-actions"><button id="reportBtn">דיווח</button><button id="blockBtn">חסימה</button></div>'}
     </div>`;
-  $('#connectBtn').onclick = () => post.own ? managePost(post.id) : activeConnection ? connection(activeConnection.id) : connect(post);
+  $('#connectBtn').onclick = () => {
+    if (post.own) managePost(post.id);
+    else if (activeConnection) connection(activeConnection.id);
+    else if (standby || !available && post.group) showStandby(post.id);
+    else connect(post);
+  };
+  if (post.id === 'basket' && !activeConnection && available && isLastSpot(post) && state.demoGame.seats === 1) {
+    $('#connectBtn').insertAdjacentHTML('afterend', '<button id="simulateFullGame" class="secondary game-demo-control">דימוי תפיסת המקום האחרון</button>');
+    $('#simulateFullGame').onclick = () => {
+      state.demoGame.seats = 2;
+      save();
+      render();
+      showStandby(post.id);
+    };
+  }
   if (!post.own) {
     $('#reportBtn').onclick = () => report(post);
     $('#blockBtn').onclick = () => block(post);
@@ -246,7 +314,13 @@ function setMode() {
     button.setAttribute('aria-pressed', String(active));
   });
 }
-$$('[data-mode]').forEach(b=>b.onclick=()=>{matchingIntent=null;mode=b.dataset.mode;setMode();render()});$('#orbitView').onclick=()=>switchView('orbit');$('#feedView').onclick=()=>switchView('feed');function switchView(v){view=v;$('#orbitView').classList.toggle('selected',v==='orbit');$('#feedView').classList.toggle('selected',v==='feed');$('#orbitView').setAttribute('aria-pressed',v==='orbit');$('#feedView').setAttribute('aria-pressed',v==='feed');render()}
+$$('[data-mode]').forEach(button => button.onclick = () => {
+  matchingIntent = null;
+  mode = button.dataset.mode;
+  if (mode === 'now') selected = visible().find(post => isLastSpot(post))?.id || selected;
+  setMode();
+  render();
+});$('#orbitView').onclick=()=>switchView('orbit');$('#feedView').onclick=()=>switchView('feed');function switchView(v){view=v;$('#orbitView').classList.toggle('selected',v==='orbit');$('#feedView').classList.toggle('selected',v==='feed');$('#orbitView').setAttribute('aria-pressed',v==='orbit');$('#feedView').setAttribute('aria-pressed',v==='feed');render()}
 $('#searchForm').onsubmit=e=>{e.preventDefault();matchingIntent=null;query=$('#search').value.trim();render()};$('#search').oninput=()=>{matchingIntent=null;query=$('#search').value.trim();render()};$('#emptyBtn').onclick=()=>{emptyMode=!emptyMode;render()};$('#needBtn').onclick=()=>create('NEED');$('#offerBtn').onclick=()=>create('OFFER');$('#publishNav').onclick=()=>create();$('#homeNav').onclick=()=>{close();scrollTo({top:0,behavior:state.reduce?'auto':'smooth'})};$('#discoverNav').onclick=()=>{$('#search').focus();scrollTo({top:0,behavior:'auto'})};$('#messagesNav').onclick=messages;$('#profileNav').onclick=mySpace;$('#profileBtn').onclick=profile;$('#matchStart').onclick=()=>intentForm($('#search').value);
 $('#areaBtn').onclick=()=>{modal('<h2 class="modal-head">איפה בא לך להתחבר?</h2><p class="modal-sub">בחירת אזור משוער. אין צורך בגישה למיקום שלך.</p><label for="areaSelect">אזור הפעילות</label><select id="areaSelect">'+options(demoAreas, state.area)+'</select><div class="form-actions"><button id="saveArea" class="primary">עדכון האזור</button></div>');$('#saveArea').onclick=()=>{state.area=$('#areaSelect').value;matchingIntent=null;save();render();close()}}
 const demoTimes = ['עכשיו', 'בשעה הקרובה', 'היום', 'מחר'];
@@ -279,26 +353,12 @@ function focusHeading() {
 }
 
 function intentForm(prefill = '') {
+  const suggested = suggestIntent(prefill, state.area);
   modal(`<h2 class="modal-head">מה מתאים לך עכשיו?</h2>
     <form id="intentMatchForm">
       <label for="matchText">הכוונה שלך</label>
       <textarea id="matchText" required minlength="3" maxlength="200" rows="2" placeholder="יש לי שעה פנויה, בא לי קפה">${esc(prefill)}</textarea>
-      <button class="primary">בחירת פרטי ההתאמה</button>
-    </form>`);
-  focusHeading();
-  $('#intentMatchForm').onsubmit = event => {
-    event.preventDefault();
-    const text = $('#matchText').value.trim();
-    if (text.length < 3) return;
-    confirmIntent(text);
-  };
-}
-
-function confirmIntent(text) {
-  const suggested = suggestIntent(text, state.area);
-  modal(`<h2 class="modal-head">פרטי ההתאמה</h2>
-    <p class="modal-sub">${esc(text)}</p>
-    <form id="confirmIntentForm">
+      <p class="hint">אפשר לתקן את הפרטים שזוהו לפני החיפוש.</p>
       <label for="matchCategory">מה מחפשים?</label>
       <select id="matchCategory">${options(categories, suggested.category)}</select>
       <div id="matchDirection" hidden>
@@ -309,18 +369,29 @@ function confirmIntent(text) {
         <div><label for="matchTime">מתי?</label><select id="matchTime">${options(demoTimes, suggested.time)}</select></div>
         <div><label for="matchArea">איפה?</label><select id="matchArea">${options(demoAreas, suggested.area)}</select></div>
       </div>
-      <div class="form-actions"><button class="primary">להצגת התאמות</button><button type="button" id="editIntentText" class="secondary">עריכת הטקסט</button></div>
+      <div class="form-actions"><button class="primary">להצגת התאמות</button></div>
     </form>`);
-  const category = () => categories.find(item => item.id === $('#matchCategory').value);
+  const fields = {category: $('#matchCategory'), time: $('#matchTime'), area: $('#matchArea'), type: $('#matchType')};
+  const edited = new Set();
+  const category = () => categories.find(item => item.id === fields.category.value);
   const updateDirection = () => { $('#matchDirection').hidden = category().kind !== 'help'; };
+  for (const [key, field] of Object.entries(fields)) field.onchange = () => {
+    edited.add(key);
+    updateDirection();
+  };
+  $('#matchText').oninput = () => {
+    const next = suggestIntent($('#matchText').value, state.area);
+    for (const [key, field] of Object.entries(fields)) if (!edited.has(key)) field.value = next[key];
+    updateDirection();
+  };
   updateDirection();
-  $('#matchCategory').onchange = updateDirection;
-  $('#editIntentText').onclick = () => intentForm(text);
   focusHeading();
-  $('#confirmIntentForm').onsubmit = event => {
+  $('#intentMatchForm').onsubmit = event => {
     event.preventDefault();
-    const time = $('#matchTime').value;
-    openMatches({text, time, area: $('#matchArea').value, type: $('#matchType').value,
+    const text = $('#matchText').value.trim();
+    if (text.length < 3) return;
+    const time = fields.time.value;
+    openMatches({text, time, area: fields.area.value, type: fields.type.value,
       category: category().id, kind: category().kind, window: makeWindow(time)});
   };
 }
@@ -544,7 +615,8 @@ function connect(p) {
       item.postId === p.id && ['PENDING', 'ACCEPTED'].includes(item.status)
     );
     if (!request) {
-      if (p.own || !isAvailable(p, state.connections, state.blocked, Date.now())) {
+      syncWaitlist();
+      if (p.own || !canJoin(allPosts().find(item => item.id === p.id))) {
         $('#request-hint').textContent = 'הפרסום כבר לא זמין להצטרפות.';
         return;
       }
@@ -569,7 +641,7 @@ function connect(p) {
 function groupSummary(post, revealPlace = false) {
   const {approved, target, scheduled} = groupProgress(post, state.connections);
   return `<div class="group-progress">
-    <strong>${post.cancelled ? 'הפעילות בוטלה' : scheduled ? 'הפעילות נקבעה' : post.expires <= Date.now() ? 'המועד עבר' : 'מתארגנים לפעילות'}</strong>
+    <strong>${post.cancelled ? 'הפעילות בוטלה' : post.expires <= Date.now() ? 'המועד עבר' : scheduled ? 'הפעילות נקבעה' : 'מתארגנים לפעילות'}</strong>
     <span>${approved} מתוך ${target} משתתפים נוספים אושרו</span>
     <progress value="${approved}" max="${target}" aria-label="משתתפים שאושרו"></progress>
     <span>${esc(dateLabel(post.group.start))}</span>
@@ -578,6 +650,7 @@ function groupSummary(post, revealPlace = false) {
 }
 
 function mySpace() {
+  syncWaitlist();
   const now = Date.now();
   const intents = state.intents.map(intent => {
     const active = intent.window.end > now;
@@ -590,6 +663,11 @@ function mySpace() {
       </div>
     </li>`;
   });
+  const waiting = state.waitlist.filter(entry => entry.status === 'WAITING').flatMap(entry => {
+    const post = allPosts().find(item => item.id === entry.postId);
+    return post ? [`<li class="workflow-item"><div><strong>${esc(post.title)}</strong><small>ממתינים למקום פנוי</small></div>
+      <button class="secondary" data-standby="${esc(entry.postId)}">לרשימת ההמתנה</button></li>`] : [];
+  });
   const ownPosts = state.posts.filter(post => post.own).map(post => `<li class="workflow-item">
     <div><strong>${esc(post.title)}</strong><small>${post.cancelled ? 'בוטלה' : post.group ? 'פעילות קבוצתית' : 'פרסום'} · ${esc(post.time)}</small></div>
     <button class="secondary" data-manage="${esc(post.id)}">פתיחה וניהול</button>
@@ -599,6 +677,8 @@ function mySpace() {
     <button class="secondary" data-connection="${esc(request.id)}">${request.status === 'PENDING' ? (request.incoming ? 'טיפול בבקשה' : 'בדיקת בקשה') : 'פתיחת החיבור'}</button>
   </li>`);
   modal(`<h2 class="modal-head">שלי</h2><p class="modal-sub">הכוונות, הפעילויות והתיאומים שלך בהדגמה</p>
+    ${workflowSection('מחכה לפעולה שלך', pendingActions(), 'אין כרגע פעולות שמחכות לך.')}
+    ${waiting.length ? workflowSection('רשימת המתנה', waiting, '') : ''}
     ${workflowSection('כוונות פתוחות', intents, 'כוונות ששמרת מההתאמות יופיעו כאן.')}
     ${workflowSection('פרסומים ופעילויות', ownPosts, 'אפשר לפתוח פעילות או לפרסם בקשת עזרה.')}
     ${workflowSection('בקשות ותיאומים', requests, 'בקשות הצטרפות ושיחות שאושרו יופיעו כאן.')}
@@ -608,6 +688,7 @@ function mySpace() {
   $('#myMatch').onclick = () => intentForm();
   $('#myPublish').onclick = () => create();
   $('#mySettings').onclick = profile;
+  $$('[data-standby]').forEach(button => button.onclick = () => showStandby(button.dataset.standby));
   $$('[data-manage]').forEach(button => button.onclick = () => managePost(button.dataset.manage));
   $$('[data-connection]').forEach(button => button.onclick = () => connection(button.dataset.connection));
   $$('[data-recheck]').forEach(button => button.onclick = () => {
@@ -698,16 +779,130 @@ function confirmCancelPost(post) {
   };
 }
 
-function messages(){modal(`<h2 class="modal-head">חיבורים בדרך.</h2><p class="modal-sub">בקשות ושיחות בהתנסות שלך.</p>${state.connections.length?state.connections.map(c=>`<div class="request-card"><span class="pill">${statusLabel(c)}</span><h3>${esc(c.title)}</h3><p>עם ${esc(c.person)} · דמות לדוגמה</p><button class="secondary" data-connection="${c.id}">פתיחת החיבור</button></div>`).join(''):'<div class="empty" style="min-height:220px"><span>◎</span><h3>כאן מתחילים קשרים.</h3><p>בחר פעילות ושלח בקשה. לאחר אישור מדומה תוכל לבדוק את השיחה.</p></div>'}`);$$('[data-connection]').forEach(b=>b.onclick=()=>connection(b.dataset.connection))}
+function showStandby(id) {
+  syncWaitlist();
+  const post = allPosts().find(item => item.id === id);
+  if (!post?.group || post.own || post.cancelled || post.expires <= Date.now() || state.blocked.includes(id)) {
+    mySpace();
+    return;
+  }
+  const entry = activeStandby(id);
+  if (!entry && canJoin(post)) {
+    connect(post);
+    return;
+  }
+  const offered = entry?.status === 'OFFERED';
+  modal(`<h2 class="modal-head">${offered ? 'נפתח לך מקום' : 'רשימת המתנה'}</h2>
+    <p class="modal-sub">${esc(post.title)} · ${esc(discoveryTime(post))}</p>
+    <p class="notice">${offered ? `המקום שמור לך עד ${esc(new Date(entry.offerUntil)
+      .toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'}))}.` :
+    entry ? 'אם יתפנה מקום, ההצעה תופיע בראש מסך ״שלי״.' : 'הפעילות מלאה. אפשר להצטרף לתור ולקבל הצעה אם יתפנה מקום.'}</p>
+    <div class="workflow-actions">
+      ${offered ? '<button id="confirmStandby" class="primary">אישור והצטרפות</button><button id="leaveStandby" class="secondary">ויתור על המקום</button>' :
+      entry ? '<button id="leaveStandby" class="secondary">יציאה מרשימת ההמתנה</button>' :
+      '<button id="joinStandby" class="primary">הצטרפות לרשימת ההמתנה</button>'}
+      <button id="standbyBack" class="secondary">לשלי</button>
+    </div>
+    ${id === 'basket' && entry?.status === 'WAITING' && state.demoGame.seats > 0 ?
+      '<button id="simulateGameCancellation" class="secondary game-demo-control">דימוי ביטול של משתתף</button>' : ''}`);
+  focusHeading();
+  $('#standbyBack').onclick = mySpace;
+  if ($('#joinStandby')) $('#joinStandby').onclick = () => {
+    if (!activeStandby(id) && Date.now() < post.expires && !state.connections.some(item => item.postId === id && isOpenStatus(item.status))) {
+      state.waitlist.push({postId: id, status: 'WAITING'});
+      save();
+    }
+    render();
+    showStandby(id);
+  };
+  if ($('#leaveStandby')) $('#leaveStandby').onclick = () => {
+    entry.status = 'DECLINED';
+    save();
+    render();
+    mySpace();
+  };
+  if ($('#simulateGameCancellation')) $('#simulateGameCancellation').onclick = () => {
+    state.demoGame.seats -= 1;
+    save();
+    render();
+    mySpace();
+  };
+  if ($('#confirmStandby')) $('#confirmStandby').onclick = () => {
+    syncWaitlist();
+    const current = allPosts().find(item => item.id === id);
+    if (entry.status !== 'OFFERED' || !isAvailable(current, state.connections, state.blocked, Date.now()) ||
+        state.connections.some(item => item.postId === id && isOpenStatus(item.status))) {
+      mySpace();
+      return;
+    }
+    const request = {id: crypto.randomUUID(), postId: id, title: post.title, person: post.person,
+      status: 'ACCEPTED', opening: '', messages: [], myDone: false, otherDone: false};
+    entry.status = 'JOINED';
+    state.connections.push(request);
+    save();
+    render();
+    connection(request.id);
+  };
+}
+
+function unreadMessages(request) {
+  if (!['ACCEPTED', 'COMPLETED'].includes(request.status)) return 0;
+  return request.messages?.filter(message => message.other && message.unread === true).length || 0;
+}
+
+function pendingActions() {
+  const now = Date.now();
+  const entries = state.waitlist.filter(entry => entry.status === 'OFFERED').flatMap(entry => {
+    const post = allPosts().find(item => item.id === entry.postId);
+    return post ? [`<li class="workflow-item"><div><strong>נפתח לך מקום</strong><small>${esc(post.title)}</small></div>
+      <button class="secondary" data-standby="${esc(entry.postId)}">פתיחת ההצעה</button></li>`] : [];
+  });
+  for (const request of state.connections) {
+    const post = allPosts().find(item => item.id === request.postId);
+    let label;
+    if (request.incoming && request.status === 'PENDING' && canJoin(post, now)) label = 'בקשה ממתינה לאישור';
+    if (request.status === 'ACCEPTED' && !request.myDone && request.coordination?.loan &&
+        Date.parse(request.coordination.returnAt) <= now) label = 'הגיע זמן לאשר החזרה';
+    if (label) entries.push(`<li class="workflow-item"><div><strong>${label}</strong><small>${esc(request.title)}</small></div>
+      <button class="secondary" data-connection="${esc(request.id)}">פתיחה</button></li>`);
+  }
+  return entries;
+}
+
+function messages() {
+  const chats = state.connections.filter(request => ['ACCEPTED', 'COMPLETED'].includes(request.status));
+  modal(`<h2 class="modal-head">הודעות</h2>
+    ${workflowSection('שיחות', chats.map(request => `<li class="workflow-item">
+      <div><strong>${esc(request.title)}</strong><small>${esc(request.person)}${unreadMessages(request) ? ` · ${unreadMessages(request)} חדשות` : ''}</small></div>
+      <div class="workflow-actions"><button class="secondary" data-connection="${esc(request.id)}">פתיחת השיחה</button>
+      ${request.status === 'ACCEPTED' ? `<button class="secondary" data-sim-message="${esc(request.id)}">דימוי הודעה חדשה</button>` : ''}</div>
+    </li>`), 'שיחות מופיעות כאן כשהחיבור מאושר. בקשות ממתינות מופיעות ב״שלי״.')}`);
+  focusHeading();
+  $$('[data-connection]').forEach(button => button.onclick = () => connection(button.dataset.connection));
+  $$('[data-sim-message]').forEach(button => button.onclick = () => {
+    const request = chats.find(item => item.id === button.dataset.simMessage);
+    request.messages.push({text: 'היי, רציתי לוודא שהמועד עדיין מתאים. (הדגמה)', other: true, unread: true});
+    save();
+    render();
+    messages();
+  });
+}
+
 function statusLabel(c){return({PENDING:'ממתין לאישור',ACCEPTED:c.myDone?'ממתין להשלמה מהצד השני':'החיבור אושר',DECLINED:'הבקשה נדחתה',WITHDRAWN:'הבקשה נמשכה',COMPLETED:'הושלם משני הצדדים',CANCELLED:'החיבור בוטל'})[c.status]||c.status}
 function connection(id) {
+  syncWaitlist();
   const request = state.connections.find(item => item.id === id);
   if (!request) return;
+  if (unreadMessages(request)) {
+    for (const message of request.messages) if (message.other) message.unread = false;
+    save();
+    render();
+  }
   const post = allPosts().find(item => item.id === request.postId);
   const category = post?.category || (post && suggestIntent(post.title + ' ' + post.text, post.area).category);
   const help = ['help', 'loan'].includes(category);
   const loan = category === 'loan' || request.coordination?.loan === true;
-  const available = isAvailable(post, state.connections, state.blocked, Date.now());
+  const available = canJoin(post);
   const connected = ['ACCEPTED', 'COMPLETED'].includes(request.status);
   let content;
 
@@ -761,7 +956,8 @@ function connection(id) {
   }
 
   if ($('#accept')) $('#accept').onclick = () => {
-    if (request.status !== 'PENDING' || !isAvailable(post, state.connections, state.blocked, Date.now())) {
+    syncWaitlist();
+    if (request.status !== 'PENDING' || !canJoin(allPosts().find(item => item.id === request.postId))) {
       connection(id);
       return;
     }
@@ -843,8 +1039,9 @@ setMode();
 render();
 let lastResults = '';
 setInterval(() => {
-  const results = `${visible().map(post => post.id).join(',')}:${matchingIntent?.window.end <= Date.now()}`;
-  if (results === lastResults) return;
+  const queueChanged = syncWaitlist();
+  const results = `${visible().map(post => post.id + (isLastSpot(post) ? '!' : '')).join(',')}:${matchingIntent?.window.end <= Date.now()}`;
+  if (!queueChanged && results === lastResults) return;
   if (document.activeElement.closest('#world, #matchContext, #selectionPreview, #detail')) return;
   lastResults = results;
   render();

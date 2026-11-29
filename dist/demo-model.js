@@ -27,7 +27,8 @@ const DemoModel = (() => {
   }
 
   function occupiedSeats(post, connections) {
-    return connections.filter(item => item.postId === post.id && ['ACCEPTED', 'COMPLETED'].includes(item.status)).length;
+    return (post.group?.demoSeats ?? 0) + connections.filter(item =>
+      item.postId === post.id && ['ACCEPTED', 'COMPLETED'].includes(item.status)).length;
   }
 
   function isAvailable(post, connections, blocked, now) {
@@ -38,7 +39,8 @@ const DemoModel = (() => {
 
   function groupProgress(post, connections) {
     const approved = occupiedSeats(post, connections);
-    return {approved, target: post.group.target, scheduled: approved >= post.group.target};
+    const target = Math.max(1, Number(post.group.target) || 1);
+    return {approved, target, scheduled: approved >= target};
   }
 
   function areaMatch(a, b) {
@@ -47,6 +49,53 @@ const DemoModel = (() => {
     if ((a === 'ראשון לציון' && neighborhoods.includes(b)) ||
         (b === 'ראשון לציון' && neighborhoods.includes(a))) return 'city';
     return null;
+  }
+
+  function startsSoon(post, now) {
+    if (post.group) {
+      const start = Date.parse(post.group.start);
+      return start >= now && start - now <= 3600000;
+    }
+    return ['עכשיו', 'בשעה הקרובה'].includes(post.time) &&
+      (post.window?.start ?? now) <= now + 3600000 &&
+      (post.window?.end ?? post.expires ?? Infinity) > now;
+  }
+
+  function inDiscoveryMode(post, mode, area, now) {
+    if (mode === 'near') return Boolean(areaMatch(area, post.area));
+    if (mode === 'now') return startsSoon(post, now);
+    return true;
+  }
+
+  function lastSpot(post, connections, blocked, now) {
+    return Boolean(post.group && isAvailable(post, connections, blocked, now) &&
+      post.group.target - occupiedSeats(post, connections) === 1);
+  }
+
+  function advanceWaitlist(post, entries, connections, blocked, now) {
+    let changed = false;
+    const queue = entries.filter(entry => entry.postId === post?.id &&
+      ['WAITING', 'OFFERED'].includes(entry.status));
+    if (!post || post.cancelled || blocked.includes(post.id) || post.expires <= now) {
+      for (const entry of queue) entry.status = 'CLOSED';
+      return queue.length > 0;
+    }
+    for (const entry of queue) {
+      if (entry.status === 'OFFERED' && entry.offerUntil <= now) {
+        entry.status = 'EXPIRED';
+        changed = true;
+      }
+    }
+    if (!queue.some(entry => entry.status === 'OFFERED') &&
+        isAvailable(post, connections, blocked, now)) {
+      const next = queue.find(entry => entry.status === 'WAITING');
+      if (next) {
+        next.status = 'OFFERED';
+        next.offerUntil = Math.min(post.expires, now + 10 * 60000);
+        changed = true;
+      }
+    }
+    return changed;
   }
 
   function rankMatches(intent, posts, connections, blocked, now, windowFor) {
@@ -78,6 +127,7 @@ const DemoModel = (() => {
       (!loan || (Number.isFinite(Date.parse(plan.returnAt)) && Date.parse(plan.returnAt) > pickup)));
   }
 
-  return {categories, suggestIntent, isOpenStatus, occupiedSeats, isAvailable, groupProgress, rankMatches, coordinationValid};
+  return {categories, suggestIntent, isOpenStatus, occupiedSeats, isAvailable, groupProgress, rankMatches,
+    coordinationValid, inDiscoveryMode, startsSoon, lastSpot, advanceWaitlist};
 })();
 if (typeof module !== 'undefined') module.exports = DemoModel;

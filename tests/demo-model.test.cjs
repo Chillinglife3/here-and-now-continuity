@@ -69,3 +69,46 @@ test('coordination requires a place and a return after pickup for a loan', () =>
   assert.equal(model.coordinationValid({...plan, returnAt:plan.pickup}, true), false);
   assert.equal(model.coordinationValid({...plan, returnAt:undefined}, false), true);
 });
+
+test('discovery separates nearby areas from all areas and uses group start for now', () => {
+  const soon = {...coffee, group: {target: 2, start: new Date(now + 40 * 60000).toISOString()}};
+  const later = {...soon, group: {...soon.group, start: new Date(now + 70 * 60000).toISOString()}};
+  const online = {...coffee, area: 'אונליין'};
+  assert.equal(model.inDiscoveryMode(soon, 'now', 'ראשון לציון', now), true);
+  assert.equal(model.inDiscoveryMode(later, 'now', 'ראשון לציון', now), false);
+  assert.equal(model.inDiscoveryMode(coffee, 'near', 'ראשון לציון', now), true);
+  assert.equal(model.inDiscoveryMode(online, 'near', 'ראשון לציון', now), false);
+  assert.equal(model.inDiscoveryMode(online, 'you', 'ראשון לציון', now), true);
+});
+
+test('full group waits, then a vacancy offers one spot in queue order and expires forward', () => {
+  const group = {...coffee, capacity: 2, expires: now + 40 * 60000,
+    group: {target: 2, demoSeats: 2}};
+  const entries = [
+    {postId: group.id, id: 'first', status: 'WAITING'},
+    {postId: group.id, id: 'second', status: 'WAITING'},
+  ];
+  assert.equal(model.advanceWaitlist(group, entries, [], [], now), false);
+  group.group.demoSeats = 1;
+  assert.equal(model.lastSpot(group, [], [], now), true);
+  assert.equal(model.advanceWaitlist(group, entries, [], [], now), true);
+  assert.equal(entries[0].status, 'OFFERED');
+  assert.equal(entries[1].status, 'WAITING');
+  const firstExpiry = entries[0].offerUntil;
+  assert.equal(firstExpiry, now + 10 * 60000);
+  assert.equal(model.advanceWaitlist(group, entries, [], [], firstExpiry - 1), false);
+  assert.equal(model.advanceWaitlist(group, entries, [], [], firstExpiry), true);
+  assert.equal(entries[0].status, 'EXPIRED');
+  assert.equal(entries[1].status, 'OFFERED');
+  assert.equal(model.advanceWaitlist(group, entries, [], [group.id], firstExpiry + 1), true);
+  assert.equal(entries[1].status, 'CLOSED');
+});
+
+test('reservation cannot run past the start of the group', () => {
+  const group = {...coffee, expires: now + 2 * 60000, group: {target: 1}};
+  const entries = [{postId: group.id, status: 'WAITING'}];
+  model.advanceWaitlist(group, entries, [], [], now);
+  assert.equal(entries[0].offerUntil, group.expires);
+  model.advanceWaitlist(group, entries, [], [], group.expires);
+  assert.equal(entries[0].status, 'CLOSED');
+});

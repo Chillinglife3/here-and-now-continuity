@@ -1263,3 +1263,33 @@ header,
   .workflow-grid:has(input[type="datetime-local"]) { grid-template-columns: minmax(0, 1fr); }
   .workflow-actions .primary { width: 100%; }
 }
+
+/* Available group activities */
+.orbit-last-spot {
+  font-size: clamp(9px, 2.8cqi, 13px);
+  line-height: 1.25;
+  border-radius: 7px;
+  padding: 2px 4px;
+  color: #70300e;
+  background: #ffe2c0;
+}
+
+.orbit-last-spot time {
+  white-space: nowrap;
+  unicode-bidi: isolate;
+}
+
+.botanical-home .bubble:has(.orbit-last-spot) .icon {
+  font-size: clamp(12px, 4.4cqi, 23px);
+}
+
+.last-spot-label {
+  color: #80350c;
+  font-weight: 800;
+}
+
+.game-demo-control {
+  display: block;
+  margin-block: 8px;
+  font-size: .82rem;
+}
