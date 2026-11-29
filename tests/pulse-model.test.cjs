@@ -39,3 +39,43 @@ test('arrival is recorded once and a cancelled meeting cannot change its travel 
   assert.equal(meeting.arrivedAt, now);
   assert.equal(pulse.setTravelStatus({start:meeting.start,cancelled:true}, 'בדרך', now), false);
 });
+
+test('presence and offers use the same area fixture, and changing area keeps the availability deadline', () => {
+  assert.equal(pulse.around('ראשון לציון').length, 7);
+  assert.equal(pulse.around('מרכז ראשון').length, 3);
+  assert.equal(pulse.around('חולון').length, 0);
+  const started = {...availability, suggestion: pulse.propose(availability, now)};
+  assert.equal(pulse.canConfirmOffer(started, started.suggestion, started.area, now), true);
+  assert.equal(pulse.canConfirmOffer(started, started.suggestion, 'חולון', now), false);
+  assert.equal(pulse.canConfirmOffer(started, started.suggestion, started.area, started.suggestion.start), false);
+  const empty = pulse.refreshAvailability(started, 'חולון', now + minutes);
+  assert.equal(empty.until, started.until);
+  assert.equal(empty.suggestion, null);
+  const moved = pulse.refreshAvailability(empty, 'מרכז ראשון', now + minutes);
+  assert.equal(moved.until, started.until);
+  assert.equal(moved.suggestion.area, 'מרכז ראשון');
+  assert.equal(pulse.canConfirmOffer(moved, started.suggestion, moved.area, now + minutes), false);
+  const retried = pulse.refreshAvailability(started, started.area, started.suggestion.start, true);
+  assert.equal(retried.until, started.until);
+  assert.ok(retried.suggestion.start > started.suggestion.start);
+  assert.equal(pulse.refreshAvailability(retried, retried.area, retried.until, true), null);
+});
+
+test('legacy groups retain their latest active card but individually linked meetings stay distinct', () => {
+  const posts = [{id:'group', group:{}}, {id:'individual'}];
+  const approvals = [
+    {id:'member-1', postId:'group'}, {id:'member-2', postId:'group'}, {id:'individual-1', postId:'individual'},
+  ];
+  const meetings = [
+    {id:'old', requestId:'member-1', confirmedAt:now - minutes, venue:{id:'group-place'}},
+    {id:'cancelled', requestId:'member-1', confirmedAt:now + minutes, venue:{id:'group-place'}, cancelled:true},
+    {id:'recent', requestId:'member-2', confirmedAt:now, venue:{id:'group-place'}},
+    {id:'unbound', requestId:'missing', confirmedAt:now, venue:{id:'group-place'}},
+    {id:'one-to-one', requestId:'individual-1', confirmedAt:now - 2 * minutes, venue:{id:'cafe'}},
+  ];
+  const result = pulse.canonicalMeetings(meetings, posts, approvals);
+  assert.deepEqual(result.map(meeting => meeting.id), ['recent', 'one-to-one']);
+  assert.equal(result[0].postId, 'group');
+  assert.equal(result[0].requestId, undefined);
+  assert.equal(result[1].requestId, 'individual-1');
+});

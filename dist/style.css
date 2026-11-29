@@ -1451,6 +1451,40 @@ header,
 
 #suggestOpening { margin-block: 0 8px; }
 #meetingProposal > .primary { margin-block: 8px 0; }
+.pulse-venues {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(115px, 100%), 1fr));
+  gap: 6px;
+}
+.pulse-venues legend { padding: 0; font-weight: 700; }
+.pulse-venue {
+  display: flex;
+  margin: 4px 0 0;
+  padding: 8px;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  border: 1px solid var(--garden-border);
+  border-radius: 10px;
+  cursor: pointer;
+}
+.pulse-venue:has(:checked) { background: var(--garden-sage); }
+.pulse-venue:focus-within { outline: 2px solid var(--plant-dark); outline-offset: 2px; }
+.pulse-venue input { accent-color: var(--plant-dark); }
+.pulse-result-scope {
+  display: flex;
+  align-items: center;
+  gap: 4px 8px;
+  flex-wrap: wrap;
+  padding-block: 4px;
+  color: var(--plant-dark);
+  font-size: .76rem;
+}
+.pulse-result-scope button { padding: 4px 7px; font-size: inherit; }
+#changePulseArea, #changeDiscoveryArea { min-height: 44px; }
 #meetingNotes { margin-block: 12px; }
 #meetingNotes li { font-size: .9rem; }
 .pulse-trip [aria-pressed="true"] { background: var(--garden-sage); }
