@@ -1,7 +1,8 @@
 'use strict';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const esc=s=>(['string','number','boolean'].includes(typeof s)?String(s):'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const KEY='here-now-prototype-v1';
+const demoAreas = ['ראשון לציון', 'מרכז ראשון', 'רקפות', 'נחלת יהודה', 'חולון', 'אונליין'];
 const seed=[
 {id:'coffee',category:'coffee',title:'קפה ושיחה טובה',short:'קפה ושיחה',text:'יש לי שעה פנויה היום. מי רוצה להיפגש לקפה ולשיחה טובה? נקבע יחד מקום ציבורי באזור.',type:'NEED',family:'purple',icon:'☕',time:'עכשיו',area:'מרכז ראשון',person:'נועה',action:'מתאים לי',capacity:1},
 {id:'basket',category:'sport',title:'חסר לנו שחקן לכדורסל',short:'מי בא לכדורסל?',text:'מחפשים עוד שחקן או שחקנית למשחק ידידותי. כל הרמות מתקבלות. המגרש המדויק יתואם אחרי אישור.',type:'NEED',family:'orange',icon:'◉',time:'היום',area:'ראשון לציון',person:'עומר',action:'אני מצטרף',capacity:2},
@@ -10,17 +11,90 @@ const seed=[
 {id:'plants',category:'help',title:'ייחורים מחפשים בית',short:'ייחורים למסירה',text:'כמה ייחורי פוטוס קטנים למסירה באהבה. אפשר גם לקבל טיפ קטן לגידול. האיסוף בתיאום.',type:'OFFER',family:'green',icon:'❋',time:'מחר',area:'נחלת יהודה',person:'רוני',action:'אני מעוניין',capacity:4},
 {id:'english',category:'learning',title:'מתרגלים אנגלית יחד',short:'אנגלית בלי לחץ',text:'חצי שעה של שיחה באנגלית, בלי ציונים ובלי לחץ. אפשר אונליין. מחפשת שותף או שותפה לתרגול.',type:'NEED',family:'blue',icon:'Aa',time:'היום',area:'אונליין',person:'ליה',action:'מתאים לי',capacity:1}];
 let stored = {};
-try { stored = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch {}
+let storedNeedsRepair = false;
+try {
+  const raw = localStorage.getItem(KEY);
+  stored = raw === null ? {} : JSON.parse(raw);
+  storedNeedsRepair = raw !== null && (!isLocalObject(stored) || isLocalObject(stored.draft) &&
+    (Object.hasOwn(stored.draft, 'text') || Object.hasOwn(stored.draft, 'place')));
+} catch { storedNeedsRepair = true; }
+
+function isLocalObject(value) {
+  return Boolean(value && typeof value === 'object' && !Array.isArray(value));
+}
+
+function hasLocalStrings(value, keys) {
+  return isLocalObject(value) && keys.every(key => typeof value[key] === 'string');
+}
+
+function localRecords(value, validate) {
+  return Array.isArray(value) ? value.filter(validate) : [];
+}
+
+function localTime(value) {
+  return Number.isFinite(value) && Number.isFinite(new Date(value).getTime());
+}
+
+function draftPreferences(value) {
+  const fields = ['kind', 'type', 'category', 'time', 'area', 'start', 'target'];
+  if (!isLocalObject(value)) return {};
+  const preferences = Object.fromEntries(fields.filter(field => typeof value[field] === 'string')
+    .map(field => [field, value[field]]));
+  if (value.categoryChosen === true) preferences.categoryChosen = true;
+  return preferences;
+}
+
 function initialState(data = {}) {
+  if (!isLocalObject(data)) data = {};
+  const area = demoAreas.includes(data.area) ? data.area : 'ראשון לציון';
+  const now = Date.now();
+  const savedAvailability = data.availability;
+  let availability = null;
+  if (isLocalObject(savedAvailability) && [30, 60, 90].includes(savedAvailability.duration) &&
+      [300, 500, 1000].includes(savedAvailability.radius) && typeof savedAvailability.mode === 'string' &&
+      Object.hasOwn(PulseModel.modes, savedAvailability.mode) && localTime(savedAvailability.until) &&
+      savedAvailability.until > now) {
+    const {duration, radius, mode, until} = savedAvailability;
+    const oldStart = savedAvailability.suggestion?.start;
+    availability = {duration, radius, mode, until, area, suggestion: null};
+    if (savedAvailability.area !== area) availability.suggestion = PulseModel.propose(availability, now);
+    // Reconstruct the offer from demo fixtures instead of trusting names or venues in storage.
+    else if (localTime(oldStart) && oldStart < until) {
+      const offer = PulseModel.propose(availability, oldStart - 5 * 60000);
+      if (offer) availability.suggestion = {...offer, start: oldStart};
+    }
+  }
   return {
-    posts: data.posts || [], connections: data.connections || [], intents: data.intents || [],
-    blocked: data.blocked || [], reports: data.reports || [], draft: data.draft || {},
-    waitlist: Array.isArray(data.waitlist) ? data.waitlist : [],
-    availability: data.availability || null,
-    meetings: Array.isArray(data.meetings) ? data.meetings : [],
-    demoGame: Number.isFinite(data.demoGame?.start) && Number.isInteger(data.demoGame?.seats) &&
+    posts: localRecords(data.posts, value => hasLocalStrings(value, ['id', 'title', 'text', 'person', 'area']) &&
+      (!value.expires || localTime(value.expires)) &&
+      (!value.window || localTime(value.window.start) && localTime(value.window.end)) &&
+      (!value.group || hasLocalStrings(value.group, ['start', 'place']) && Number.isFinite(Date.parse(value.group.start)) &&
+        Number.isInteger(value.group.target) && value.group.target >= 2 && value.group.target <= 8))
+      .map(post => ({...post, capacity: Number.isInteger(post.capacity) && post.capacity > 0 ? post.capacity : post.group?.target ?? 1,
+        time: typeof post.time === 'string' ? post.time : 'היום'})),
+    connections: localRecords(data.connections, value => hasLocalStrings(value, ['id', 'postId', 'title', 'person']) &&
+      ['PENDING', 'ACCEPTED', 'COMPLETED', 'CANCELLED', 'WITHDRAWN', 'DECLINED'].includes(value.status))
+      .map(request => ({...request, messages: localRecords(request.messages, value => hasLocalStrings(value, ['text'])),
+        coordination: hasLocalStrings(request.coordination, ['pickup', 'place']) &&
+          (!request.coordination.loan || typeof request.coordination.returnAt === 'string') ? request.coordination : undefined})),
+    intents: localRecords(data.intents, value => hasLocalStrings(value, ['id', 'text', 'category', 'kind', 'time', 'area', 'type']) &&
+      DemoModel.categories.some(category => category.id === value.category) &&
+      localTime(value.window?.start) && localTime(value.window?.end)),
+    blocked: localRecords(data.blocked, value => typeof value === 'string'),
+    reports: localRecords(data.reports, isLocalObject), draft: draftPreferences(data.draft),
+    waitlist: localRecords(data.waitlist, value => hasLocalStrings(value, ['postId', 'status']) &&
+      (value.status !== 'OFFERED' || localTime(value.offerUntil))),
+    availability,
+    meetings: localRecords(data.meetings, value => hasLocalStrings(value, ['id', 'title']) && localTime(value.start) &&
+      localTime(value.confirmedAt) && hasLocalStrings(value.venue, ['id', 'title', 'spot']))
+      .map(meeting => ({...meeting, cancelled: Boolean(meeting.cancelled),
+        travel: ['בדרך', '5 דקות איחור', 'הגעתי'].includes(meeting.travel) ? meeting.travel : '',
+        arrivedAt: localTime(meeting.arrivedAt) ? meeting.arrivedAt : undefined,
+        people: localRecords(meeting.people, value => hasLocalStrings(value, ['name'])),
+        notes: localRecords(meeting.notes, value => typeof value === 'string').slice(-8)})),
+    demoGame: localTime(data.demoGame?.start) && Number.isInteger(data.demoGame?.seats) &&
       data.demoGame.seats >= 0 && data.demoGame.seats <= 2 ? data.demoGame : {start: Date.now() + 45 * 60000, seats: 1},
-    area: data.area || 'ראשון לציון', reduce: Boolean(data.reduce),
+    area, reduce: Boolean(data.reduce),
   };
 }
 let state = initialState(stored);
@@ -30,7 +104,10 @@ let matchReasons = new Map();
 const {categories, suggestIntent, isOpenStatus, isAvailable, groupProgress, rankMatches,
   coordinationValid, inDiscoveryMode, startsSoon, lastSpot, advanceWaitlist} = DemoModel;
 let view='orbit',mode='you',selected='coffee',emptyMode=false,query='',draft=state.draft;
-function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch{toast('האחסון המקומי אינו זמין. השינויים נשמרים רק עד סגירת הדף.')}}
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify({...state, draft: draftPreferences(draft)})); }
+  catch { toast('האחסון המקומי אינו זמין. השינויים נשמרים רק עד סגירת הדף.'); }
+}
 function allPosts() {
   const {start, seats} = state.demoGame;
   return [...state.posts, ...seed.map(post => post.id === 'basket' ? {
@@ -96,6 +173,7 @@ function modal(html){$('#modal').removeAttribute('aria-labelledby');$('#modalBod
 function close(){ $('#modal').close() }
 $('#closeModal').onclick=close;$('#modal').addEventListener('click',e=>{if(e.target===$('#modal')){const r=e.target.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)close()}});
 function render() {
+  syncPulseAvailability();
   syncWaitlist();
   renderPulse();
   document.body.classList.toggle('reduce-motion', state.reduce);
@@ -107,6 +185,9 @@ function render() {
   renderMatchContext(list.length);
   const world = $('#world');
   world.classList.toggle('showing-orbit', view === 'orbit' && list.length > 0);
+  const globalResults = !matchingIntent && list.some(post => !inDiscoveryMode(post, 'near', state.area, Date.now()));
+  const resultScope = globalResults ? '<div class="pulse-result-scope"><span>כולל פעילויות לדוגמה מאזורים אחרים</span>' +
+    (PulseModel.around(state.area).length === 0 ? '<button id="changeDiscoveryArea" class="secondary">בחירת אזור אחר</button>' : '') + '</div>' : '';
   $('#resultCount').textContent = list.length === 1 ? 'פעילות אחת לדוגמה' : `${list.length} פעילויות לדוגמה`;
   $('#emptyBtn').textContent = emptyMode ? 'חזרה לפעילויות הדגמה' : 'התנסות במצב ללא פעילות';
 
@@ -117,6 +198,7 @@ function render() {
       <p>${matchingIntent ? (matchingIntent.window.end <= Date.now() ? 'אפשר לפתוח כוונה חדשה בחלון זמן אחר.' : matchingIntent.id ? 'הכוונה שמורה ב״שלי״. אפשר לבדוק שוב בהמשך.' : 'אפשר לשמור את הכוונה ולבדוק שוב בהמשך.') : 'כדאי להרחיב את החיפוש או לפרסם פעילות משלך.'}</p>
       ${matchingIntent && !matchingIntent.id && matchingIntent.window.end > Date.now() ? '<button id="keepIntent" class="primary">שמירת כוונה פתוחה</button>' : ''}
       <button id="resetFilters" class="secondary">הרחבת החיפוש</button>
+      <button id="changeDiscoveryArea" class="secondary">בחירת אזור אחר</button>
       <button id="emptyPublish" class="primary">פרסום כוונה חדשה</button>
     </div>`;
     $('#resetFilters').onclick = () => {
@@ -124,7 +206,6 @@ function render() {
       emptyMode = false;
       query = '';
       $('#search').value = '';
-      state.area = 'ראשון לציון';
       mode = 'you';
       setMode();
       save();
@@ -133,7 +214,7 @@ function render() {
     $('#emptyPublish').onclick = () => create();
     if ($('#keepIntent')) $('#keepIntent').onclick = keepIntent;
   } else if (view === 'feed') {
-    world.innerHTML = `<ul class="feed">${list.map(post => `
+    world.innerHTML = `${resultScope}<ul class="feed">${list.map(post => `
       <li>
         <button class="feed-item ${post.id === selected ? 'chosen' : ''}" data-post="${esc(post.id)}"
           aria-pressed="${post.id === selected}">
@@ -150,7 +231,7 @@ function render() {
       </li>`).join('')}</ul>`;
   } else {
     const slots = [[55, 19, 29], [79, 43, 25], [23, 31, 27], [73, 73, 26], [23, 66, 26], [45, 88, 22]];
-    world.innerHTML = `
+    world.innerHTML = `${resultScope}
       <div class="orbit pulse-orbit">
         ${presenceDots()}
         <div class="center" aria-label="כאן אני"><span class="person-icon" aria-hidden="true"></span></div>
@@ -175,6 +256,7 @@ function render() {
       ${list.length > slots.length ? '<p class="fine">מוצגות 6 כוונות. כל התוצאות זמינות ברשימה.</p>' : ''}`;
   }
 
+  if ($('#changeDiscoveryArea')) $('#changeDiscoveryArea').onclick = () => chooseArea();
   $$('[data-post]').forEach(button => {
     button.onclick = () => {
       selected = button.dataset.post;
@@ -352,9 +434,25 @@ $('#discoverNav').onclick = () => {
 $('#messagesNav').onclick = messages;
 $('#profileNav').onclick = mySpace;
 $('#profileBtn').onclick = profile;
-$('#areaBtn').onclick=()=>{modal('<h2 class="modal-head">איפה בא לך להתחבר?</h2><p class="modal-sub">בחירת אזור משוער. אין צורך בגישה למיקום שלך.</p><label for="areaSelect">אזור הפעילות</label><select id="areaSelect">'+options(demoAreas, state.area)+'</select><div class="form-actions"><button id="saveArea" class="primary">עדכון האזור</button></div>');$('#saveArea').onclick=()=>{state.area=$('#areaSelect').value;matchingIntent=null;save();render();close()}}
+$('#areaBtn').onclick = () => chooseArea();
 const demoTimes = ['עכשיו', 'בשעה הקרובה', 'היום', 'מחר'];
-const demoAreas = ['ראשון לציון', 'מרכז ראשון', 'רקפות', 'נחלת יהודה', 'חולון', 'אונליין'];
+
+function chooseArea(afterSave = close) {
+  modal(`<h2 class="modal-head">איפה בא לך להתחבר?</h2>
+    <p class="modal-sub">בחירת אזור משוער. אין צורך בגישה למיקום שלך.</p>
+    <label for="areaSelect">אזור הפעילות</label><select id="areaSelect">${options(demoAreas, state.area)}</select>
+    <div class="form-actions"><button id="saveArea" class="primary">עדכון האזור</button></div>`);
+  focusHeading();
+  $('#saveArea').onclick = () => {
+    const area = $('#areaSelect').value;
+    if (!demoAreas.includes(area)) return;
+    state.area = area;
+    matchingIntent = null;
+    save();
+    render();
+    afterSave();
+  };
+}
 
 function options(items, selectedValue) {
   return items.map(item => {
@@ -524,8 +622,11 @@ function create(type) {
     Object.assign(draft, {kind: field('postKind').value, text: field('intentText').value,
       category: field('postCategory').value, time: field('timeSelect').value, area: field('postArea').value,
       start: field('groupStart').value, target: field('groupTarget').value, place: field('groupPlace').value});
-    state.draft = draft;
-    save();
+    const preferences = draftPreferences(draft);
+    if (JSON.stringify(preferences) !== JSON.stringify(state.draft)) {
+      state.draft = preferences;
+      save();
+    }
   }
   setKindFields();
   const form = $('#createForm');
@@ -613,7 +714,6 @@ function showPost(id) {
   query = '';
   $('#search').value = '';
   mode = 'you';
-  state.area = post.area;
   setMode();
   save();
   switchView('feed');
@@ -773,6 +873,8 @@ function managePost(id) {
   const requests = state.connections.filter(item => item.postId === id && item.incoming);
   const active = isAvailable(post, state.connections, state.blocked, Date.now());
   const canSimulate = active && (!post.group || requests.filter(item => isOpenStatus(item.status)).length < post.group.target);
+  const canOpenGroup = post.group && !post.cancelled && (state.meetings.some(meeting => meeting.postId === id) ||
+    post.expires > Date.now() && groupProgress(post, state.connections).scheduled);
   modal(`<h2 class="modal-head">${esc(post.title)}</h2>
     <p class="modal-sub">${esc(post.area)} · הפרסום שלי בהדגמה</p>
     ${post.group ? groupSummary(post, true) : `<p>${esc(post.time)}</p>`}
@@ -780,12 +882,14 @@ function managePost(id) {
       <div><strong>${esc(item.person)}</strong><small>${esc(statusLabel(item))}</small></div>
       <button class="secondary" data-managed-request="${esc(item.id)}">פתיחת בקשה</button></li>`), 'עדיין אין בקשות.')}
     <div class="workflow-actions">
+      ${canOpenGroup ? '<button id="openGroupMeeting" class="primary">פתיחת כרטיס מפגש</button>' : ''}
       ${canSimulate ? '<button id="simulateApplicant" class="primary">דימוי בקשה חדשה</button>' : ''}
       ${!post.cancelled && post.expires > Date.now() ? '<button id="cancelPublish" class="secondary">ביטול הפרסום</button>' : ''}
       <button id="manageBack" class="secondary">חזרה לשלי</button>
     </div>`);
   focusHeading();
   $('#manageBack').onclick = mySpace;
+  if ($('#openGroupMeeting')) $('#openGroupMeeting').onclick = () => groupMeeting(id);
   $$('[data-managed-request]').forEach(button => button.onclick = () => connection(button.dataset.managedRequest));
   if ($('#simulateApplicant')) $('#simulateApplicant').onclick = () => {
     if (!isAvailable(post, state.connections, state.blocked, Date.now())) { managePost(id); return; }
@@ -947,7 +1051,8 @@ function connection(id) {
   const connected = ['ACCEPTED', 'COMPLETED'].includes(request.status);
   const usesMeetingCard = post && !help && post.area !== 'אונליין';
   const offerMeeting = request.status === 'ACCEPTED' && usesMeetingCard &&
-    (!post.group || groupProgress(post, state.connections).scheduled && post.expires > Date.now());
+    (!post.group || state.meetings.some(meeting => meeting.postId === post.id) ||
+      groupProgress(post, state.connections).scheduled && post.expires > Date.now());
   let content;
 
   if (request.status === 'PENDING') {
@@ -1084,11 +1189,18 @@ function coordinate(request, loan) {
 
 function report(p){modal(`<h2 class="modal-head">דיווח על פרסום</h2><p class="modal-sub">${esc(p.title)}</p><label for="reason">סיבת הדיווח</label><select id="reason"><option>תוכן פוגעני</option><option>חשש להונאה</option><option>חשיפת מידע אישי</option><option>ספאם</option></select><p class="notice">בהתנסות הדיווח נשמר מקומית בלבד. אין צוות תמיכה שמקבל אותו.</p><div class="form-actions"><button class="primary" id="sendReport">שמירת דיווח לדוגמה</button></div>`);$('#sendReport').onclick=()=>{state.reports.push({postId:p.id,reason:$('#reason').value,at:Date.now()});save();close();toast('דיווח ההדגמה נשמר במכשיר')}}
 function block(p){modal(`<h2 class="modal-head">חסימת ${esc(p.person)} בהתנסות?</h2><p class="modal-sub">הפרסום יוסתר וחיבורים קיימים אליו יבוטלו בדפדפן הזה.</p><button class="primary" id="confirmBlock">חסימה</button>`);$('#confirmBlock').onclick=()=>{state.blocked.push(p.id);state.connections.filter(c=>c.postId===p.id&&['PENDING','ACCEPTED'].includes(c.status)).forEach(c=>c.status='CANCELLED');save();render();close();toast('הפרסום הוסתר והחיבורים הפעילים בוטלו')}}
-function profile(){modal(`<h2 class="modal-head">המרחב שלך</h2><p class="modal-sub">משתמש הדגמה · ללא חשבון אמיתי</p><div class="notice">הפעולות נשמרות בדפדפן הזה בלבד. אין התחברות, שרת, שליחת הודעות לאנשים או מנוע AI פעיל.</div><div class="profile-options"><label><input type="checkbox" id="reduceMotion" ${state.reduce?'checked':''}> הפחתת תנועה</label><p class="hint">${state.posts.length} פרסומים שלך · ${state.connections.filter(c=>c.status==='COMPLETED').length} חיבורים שהושלמו בהדגמה</p><button id="myPosts" class="secondary">הפרסומים שלי</button><button id="resetDemo" class="secondary">מחיקת נתוני ההתנסות</button><a class="secondary" href="project.html" target="_blank" rel="noopener">מסמכי הפרויקט והבדיקות</a></div>`);$('#reduceMotion').onchange=e=>{state.reduce=e.target.checked;save();render()};$('#myPosts').onclick=()=>{modal('<h2 class="modal-head">הפרסומים שלי</h2>'+ (state.posts.some(p=>p.own)?state.posts.filter(p=>p.own).map(p=>`<div class="request-card"><h3>${esc(p.title)}</h3><span class="pill">${p.expires>Date.now()?'פעיל בהתנסות':'פג תוקף'}</span><button class="secondary" data-delete="${p.id}">מחיקת פרסום</button></div>`).join(''):'<p>עדיין לא פרסמת כוונות בהתנסות.</p>'));$$('[data-delete]').forEach(b=>b.onclick=()=>{state.posts=state.posts.filter(p=>p.id!==b.dataset.delete);state.connections.filter(c=>c.postId===b.dataset.delete&&isOpenStatus(c.status)).forEach(c=>{c.status='CANCELLED'});save();render();profile()})};$('#resetDemo').onclick=()=>{modal('<h2 class="modal-head">למחוק את נתוני ההתנסות?</h2><p>הפרסומים, הטיוטה והשיחות המקומיות יימחקו. לא ניתן לשחזר אותם.</p><button class="primary" id="confirmReset">כן, למחוק את נתוני ההתנסות</button>');$('#confirmReset').onclick=()=>{localStorage.removeItem(KEY);state=initialState();matchingIntent=null;draft={};emptyMode=false;query='';$('#search').value='';render();close();toast('נתוני ההתנסות נמחקו')}}}
+function profile(){modal(`<h2 class="modal-head">המרחב שלך</h2><p class="modal-sub">משתמש הדגמה · ללא חשבון אמיתי</p><div class="notice">הפעולות נשמרות בדפדפן הזה בלבד. אין התחברות, שרת, שליחת הודעות לאנשים או מנוע AI פעיל.</div><div class="profile-options"><label><input type="checkbox" id="reduceMotion" ${state.reduce?'checked':''}> הפחתת תנועה</label><p class="hint">${state.posts.length} פרסומים שלך · ${state.connections.filter(c=>c.status==='COMPLETED').length} חיבורים שהושלמו בהדגמה</p><button id="myPosts" class="secondary">הפרסומים שלי</button><button id="resetDemo" class="secondary">מחיקת נתוני ההתנסות</button><a class="secondary" href="project.html" target="_blank" rel="noopener">מסמכי הפרויקט והבדיקות</a></div>`);$('#reduceMotion').onchange=e=>{state.reduce=e.target.checked;save();render()};$('#myPosts').onclick=()=>{modal('<h2 class="modal-head">הפרסומים שלי</h2>'+ (state.posts.some(p=>p.own)?state.posts.filter(p=>p.own).map(p=>`<div class="request-card"><h3>${esc(p.title)}</h3><span class="pill">${p.expires>Date.now()?'פעיל בהתנסות':'פג תוקף'}</span><button class="secondary" data-delete="${esc(p.id)}">מחיקת פרסום</button></div>`).join(''):'<p>עדיין לא פרסמת כוונות בהתנסות.</p>'));$$('[data-delete]').forEach(b=>b.onclick=()=>{state.posts=state.posts.filter(p=>p.id!==b.dataset.delete);state.connections.filter(c=>c.postId===b.dataset.delete&&isOpenStatus(c.status)).forEach(c=>{c.status='CANCELLED'});save();render();profile()})};$('#resetDemo').onclick=()=>{modal('<h2 class="modal-head">למחוק את נתוני ההתנסות?</h2><p>הפרסומים, הטיוטה והשיחות המקומיות יימחקו. לא ניתן לשחזר אותם.</p><button class="primary" id="confirmReset">כן, למחוק את נתוני ההתנסות</button>');$('#confirmReset').onclick=()=>{try{localStorage.removeItem(KEY)}catch{}state=initialState();matchingIntent=null;draft={};emptyMode=false;query='';$('#search').value='';render();close();toast('נתוני ההתנסות נמחקו')}}}
+const restoredMeetings = PulseModel.canonicalMeetings(state.meetings, allPosts(), state.connections);
+if (JSON.stringify(restoredMeetings) !== JSON.stringify(state.meetings)) {
+  state.meetings = restoredMeetings;
+  storedNeedsRepair = true;
+}
+if (storedNeedsRepair) save();
 setMode();
 pruneMeetingNotes();
 render();
 let lastResults = '';
+document.addEventListener('visibilitychange', () => { if (!document.hidden) updatePulseTimers(); });
 setInterval(() => {
   updatePulseTimers();
   const queueChanged = syncWaitlist();

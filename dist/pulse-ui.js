@@ -33,7 +33,7 @@ function clockAt(time) {
 
 function renderPulse() {
   const count = PulseModel.around(state.area).length;
-  $('#pulseCount').textContent = count ? `${count} פנויים סביבך עכשיו` : 'אין פנויים באזור שנבחר';
+  $('#pulseCount').textContent = count ? `${count} פנויים סביבך עכשיו · דמו` : 'אין פנויים באזור שנבחר · דמו';
   const active = PulseModel.available(state.availability, Date.now());
   $('#pulseStart').textContent = active ? 'הזמינות שלי' : 'אני פנוי/ה עכשיו';
   const status = $('#pulseStatus');
@@ -127,25 +127,47 @@ function availabilityForm() {
   };
 }
 
+function syncPulseAvailability(now = Date.now(), retry = false) {
+  const current = PulseModel.refreshAvailability(state.availability, state.area, now, retry);
+  if (current !== state.availability) {
+    state.availability = current;
+    save();
+  }
+}
+
 function showPulseAvailability() {
-  const availability = state.availability;
   const now = Date.now();
+  syncPulseAvailability(now);
+  const availability = state.availability;
   if (!PulseModel.available(availability, now)) {
-    availabilityForm();
+    modal(`<h2 class="modal-head">הזמינות הסתיימה</h2>
+      <button id="restartAvailability" class="primary">הפעלת זמינות מחדש</button>`);
+    focusHeading();
+    $('#restartAvailability').onclick = availabilityForm;
     return;
   }
   const suggestion = availability.suggestion;
   const offer = suggestion?.start > now ? suggestion : null;
+  const areaEmpty = PulseModel.around(availability.area).length === 0;
   modal(`<h2 class="modal-head">${offer ? 'יש הצעה למפגש' : 'הזמינות שלך פעילה'}</h2>
+    <div id="pulseOfferView" data-area="${esc(availability.area)}" data-start="${offer?.start ?? ''}"></div>
     <p class="modal-sub">${esc(pulseAvailabilityLine(availability))}</p>
     ${offer ? `<p>${offer.people.length === 1 ? 'יש שכן אחד פנוי' : `יש עוד ${offer.people.length} פנויים`} ל${esc(PulseModel.modes[availability.mode])}
       עד כ־${Math.max(...offer.people.map(person => person.meters))} מ׳ בהדגמה.</p>
-      ${meetingProposal(offer)}` : '<p class="notice">אין הצעה פעילה כרגע. אפשר להרחיב את הרדיוס או לשנות מה בא לך לעשות.</p>'}
+      ${meetingProposal(offer)}` : `<p class="notice">${suggestion ? 'ההצעה פגה. אפשר לחפש הצעה עדכנית בלי להאריך את הזמינות.' :
+        'אין הצעה פעילה כרגע. אפשר לבחור אזור אחר, להרחיב את הרדיוס או לשנות פעילות.'}</p>`}
     <div class="workflow-actions">
+      ${offer ? '' : areaEmpty ? '<button id="changePulseArea" class="primary">בחירת אזור אחר</button>' :
+        '<button id="retryPulseOffer" class="primary">חיפוש הצעה עדכנית</button><button id="changePulseArea" class="secondary">בחירת אזור אחר</button>'}
       <button id="editAvailability" class="secondary">שינוי הזמינות</button>
       <button id="endAvailability" class="secondary">סיום הזמינות</button>
     </div>`);
   focusHeading();
+  if ($('#retryPulseOffer')) $('#retryPulseOffer').onclick = () => {
+    syncPulseAvailability(Date.now(), true);
+    showPulseAvailability();
+  };
+  if ($('#changePulseArea')) $('#changePulseArea').onclick = () => chooseArea(showPulseAvailability);
   $('#editAvailability').onclick = availabilityForm;
   $('#endAvailability').onclick = () => {
     state.availability = null;
@@ -155,32 +177,44 @@ function showPulseAvailability() {
     $('#pulseStart').focus();
   };
   if (offer) bindMeetingProposal(offer, (venue, agreedAt) => {
-    if (state.availability !== availability || !PulseModel.available(availability, agreedAt)) return;
+    if (state.availability !== availability || !PulseModel.canConfirmOffer(availability, offer, state.area, agreedAt)) {
+      showPulseAvailability();
+      return;
+    }
     state.availability = null;
     confirmPulseMeeting({title: PulseModel.modes[availability.mode] + ' בשכונה', people: offer.people,
       venue, start: offer.start, confirmedAt: agreedAt});
-  });
+  }, showPulseAvailability);
 }
 
 function meetingProposal(offer) {
   return `<ul class="pulse-people">${offer.people.map(personChip).join('')}</ul>
     <form id="meetingProposal">
-      <label for="venueSelect">איפה נפגשים ב־<bdi>${clockAt(offer.start)}</bdi>?</label>
-      <select id="venueSelect">${options(offer.venues.map(venue => ({id:venue.id,label:venue.title})), offer.venues[0].id)}</select>
+      <fieldset class="pulse-venues">
+        <legend>איפה נפגשים ב־<bdi>${clockAt(offer.start)}</bdi>?</legend>
+        ${offer.venues.map((venue, index) => `<label class="pulse-venue">
+          <input type="radio" name="venue" value="${esc(venue.id)}" ${index === 0 ? 'checked' : ''}>
+          <span>${esc(venue.title)}</span></label>`).join('')}
+      </fieldset>
       <p class="hint">המשתתפים והמקומות מדומים. אישור מדמה הסכמה של שני הצדדים.</p>
       <button class="primary">אישור המפגש בהדגמה</button>
     </form>`;
 }
 
-function bindMeetingProposal(offer, confirm) {
-  $('#meetingProposal').onsubmit = event => {
+function bindMeetingProposal(offer, confirm, onExpired = () => toast('ההצעה פגה. פתחו הצעה חדשה.')) {
+  const form = $('#meetingProposal');
+  let submitted = false;
+  form.onsubmit = event => {
     event.preventDefault();
+    if (submitted || !form.isConnected || $('#meetingProposal') !== form) return;
     const now = Date.now();
-    const venue = offer.venues.find(item => item.id === $('#venueSelect').value);
+    const selected = form.querySelector('input[name="venue"]:checked')?.value;
+    const venue = offer.venues.find(item => item.id === selected);
     if (!venue || offer.start <= now) {
-      toast('ההצעה פגה. פתחו הצעה חדשה.');
+      onExpired();
       return;
     }
+    submitted = true;
     confirm(venue, now);
   };
 }
@@ -194,34 +228,68 @@ function confirmPulseMeeting(meeting) {
 }
 
 function meetingForRequest(request, post) {
+  if (post?.group) {
+    if (request.status === 'ACCEPTED') groupMeeting(post.id);
+    return;
+  }
   const existing = state.meetings.find(item => item.requestId === request.id && !item.cancelled);
   if (existing) { showMeeting(existing.id); return; }
   if (request.status !== 'ACCEPTED' || !post || post.cancelled || state.blocked.includes(post.id)) return;
-  const start = post.group ? Date.parse(post.group.start) : Date.now() + 10 * 60000;
-  if (start <= Date.now() || post.group && !groupProgress(post, state.connections).scheduled) return;
-  const places = post.group ? [{id:'group-place', title:'נקודת המפגש שקבע המארגן', spot:post.group.place}] :
-    PulseModel.venuesFor(post.category === 'coffee' ? 'coffee' : 'walk');
-  const people = post.group ? activityNames(post).filter(name => name !== 'אני' && name !== 'המארגן: אני')
-    .map(name => ({name})) : [{name: request.person.split(' (')[0]}];
+  const start = Date.now() + 10 * 60000;
+  const places = PulseModel.venuesFor(post.category === 'coffee' ? 'coffee' : 'walk');
+  const people = [{name: request.person.split(' (')[0]}];
   const offer = {people, start, venues: places};
   modal(`<h2 class="modal-head">סוגרים מפגש</h2><p class="modal-sub">${esc(post.title)}</p>${meetingProposal(offer)}`);
   focusHeading();
   bindMeetingProposal(offer, (venue, confirmedAt) => {
     const current = allPosts().find(item => item.id === request.postId);
     if (request.status !== 'ACCEPTED' || !current || current.cancelled || state.blocked.includes(post.id) ||
-        current.group && !groupProgress(current, state.connections).scheduled) return;
+        state.meetings.some(item => item.requestId === request.id && !item.cancelled)) return;
     confirmPulseMeeting({requestId: request.id, title: post.title, people: offer.people, venue, start, confirmedAt});
   });
 }
 
-function meetingCancelled(meeting) {
-  if (meeting.cancelled) return true;
-  if (!meeting.requestId) return false;
+function groupMember(post) {
+  return state.connections.find(request => request.postId === post.id && !request.incoming &&
+    ['ACCEPTED', 'COMPLETED'].includes(request.status));
+}
+
+function groupMeeting(postId) {
+  const post = allPosts().find(item => item.id === postId);
+  if (!post?.group || post.cancelled || state.blocked.includes(postId) || !post.own && !groupMember(post)) return;
+  const existing = state.meetings.find(item => item.postId === postId);
+  if (existing) { showMeeting(existing.id); return; }
+  const start = Date.parse(post.group.start);
+  if (start <= Date.now() || !groupProgress(post, state.connections).scheduled) return;
+  const people = groupPeople(post);
+  const venue = {id: 'group-place', title: 'נקודת המפגש שקבע המארגן', spot: post.group.place};
+  confirmPulseMeeting({postId, title: post.title, people, venue, start, confirmedAt: Date.now()});
+}
+
+function groupPeople(post) {
+  return activityNames(post).filter(name => name !== 'אני' && name !== 'המארגן: אני').map(name => ({name}));
+}
+
+function meetingPhase(meeting) {
+  if (meeting.cancelled) return 'cancelled';
+  if (meeting.postId) {
+    const post = allPosts().find(item => item.id === meeting.postId);
+    if (!post?.group || post.cancelled || state.blocked.includes(meeting.postId)) return 'cancelled';
+    if (!post.own && !groupMember(post)) return 'left';
+    return groupProgress(post, state.connections).scheduled ? 'confirmed' : 'waiting';
+  }
+  if (!meeting.requestId) return 'confirmed';
   const request = state.connections.find(item => item.id === meeting.requestId);
-  if (!request || !['ACCEPTED', 'COMPLETED'].includes(request.status)) return true;
-  if (meeting.arrivedAt || meeting.start <= Date.now()) return false;
-  const post = allPosts().find(item => item.id === request.postId);
-  return Boolean(post?.group && !groupProgress(post, state.connections).scheduled);
+  const post = request && allPosts().find(item => item.id === request.postId);
+  return post && !post.cancelled && !state.blocked.includes(post.id) &&
+    ['ACCEPTED', 'COMPLETED'].includes(request.status) ? 'confirmed' : 'cancelled';
+}
+
+function meetingStatus(meeting, phase = meetingPhase(meeting)) {
+  if (phase === 'cancelled') return 'המפגש בוטל';
+  if (phase === 'left') return 'עזבת את הפעילות';
+  if (phase === 'waiting') return meeting.start > Date.now() ? 'ממתינים לעוד משתתפים' : 'המפגש לא נקבע';
+  return meeting.arrivedAt ? 'סימנת הגעה' : meeting.travel || 'המפגש נקבע';
 }
 
 function showMeeting(id) {
@@ -229,23 +297,31 @@ function showMeeting(id) {
   const prior = state.meetings.find(item => item.id === id);
   if (!prior) return;
   const now = Date.now();
-  const cancelled = meetingCancelled(prior);
-  const meeting = {...prior, cancelled};
+  const phase = meetingPhase(prior);
+  const ready = phase === 'confirmed';
+  const meeting = {...prior, cancelled: !ready};
+  const group = prior.postId && allPosts().find(item => item.id === prior.postId);
+  const leavingMember = group && !group.own ? groupMember(group) : null;
+  const canLeaveGroup = group && !group.own && ['confirmed', 'waiting'].includes(phase) &&
+    leavingMember?.status === 'ACCEPTED' && now < prior.start;
+  const canCancelGroup = group?.own && ['confirmed', 'waiting'].includes(phase) && now < prior.start;
   const chatOpen = PulseModel.canSendNote(meeting, now);
-  const canTravel = !cancelled && !meeting.arrivedAt && now <= meeting.start + 3600000;
+  const canTravel = ready && !meeting.arrivedAt && now <= meeting.start + 3600000;
   modal(`<h2 class="modal-head">כרטיס מפגש</h2>
     <p class="modal-sub">${esc(meeting.title)} · הדגמה</p>
     <div class="group-progress">
-      <strong>${cancelled ? 'המפגש בוטל' : meeting.travel || 'המפגש נקבע'}</strong>
-      <span>${esc(dateLabel(meeting.start))} · <span data-countdown="${meeting.start}">${timeRemaining(meeting.start, now)}</span></span>
-      ${cancelled ? '' : `<span>${esc(meeting.venue.title)} · ${esc(meeting.venue.spot)}</span>`}
+      <strong>${esc(meetingStatus(meeting, phase))}</strong>
+      <span>${esc(dateLabel(meeting.start))} · <span data-countdown="${esc(meeting.start)}">${timeRemaining(meeting.start, now)}</span></span>
+      ${ready ? `<span>${esc(meeting.venue.title)} · ${esc(meeting.venue.spot)}</span>` : ''}
     </div>
-    <ul class="pulse-people">${meeting.people.map(personChip).join('')}</ul>
+    ${['confirmed', 'waiting'].includes(phase) ? `<ul class="pulse-people">${(group ? groupPeople(group) : meeting.people).map(personChip).join('')}</ul>` : ''}
     ${canTravel ? `<div class="workflow-actions pulse-trip">
       ${['בדרך', '5 דקות איחור', 'הגעתי'].map(status => `<button class="secondary" data-trip="${esc(status)}"
         aria-pressed="${meeting.travel === status}">${esc(status)}</button>`).join('')}
     </div>` : ''}
-    ${!cancelled && !meeting.arrivedAt && now < meeting.start + 3600000 ? '<button id="cancelPulseMeeting" class="secondary">ביטול המפגש</button>' : ''}
+    ${canLeaveGroup ? '<button id="leavePulseGroup" class="secondary">עזיבת הפעילות</button>' : ''}
+    ${canCancelGroup ? '<button id="cancelPulseGroup" class="secondary">ביטול הפעילות</button>' : ''}
+    ${!prior.postId && canTravel ? '<button id="cancelPulseMeeting" class="secondary">ביטול המפגש</button>' : ''}
     ${chatOpen ? `<div id="meetingNotes"><p class="hint">תיאום קצר עד ${clockAt(PulseModel.chatUntil(meeting))}</p>
       <ul class="workflow-list">${meeting.notes.map(note => `<li class="workflow-item">${esc(note)}</li>`).join('')}</ul>
       <form id="meetingNoteForm" class="chat-form">
@@ -256,9 +332,21 @@ function showMeeting(id) {
   focusHeading();
   $('#meetingBack').onclick = mySpace;
   $$('[data-trip]').forEach(button => button.onclick = () => {
-    if (!meetingCancelled(prior) && PulseModel.setTravelStatus(prior, button.dataset.trip, Date.now())) save();
+    if (meetingPhase(prior) === 'confirmed' && PulseModel.setTravelStatus(prior, button.dataset.trip, Date.now())) save();
     showMeeting(id);
   });
+  if ($('#leavePulseGroup')) $('#leavePulseGroup').onclick = () => {
+    if (leavingMember.status === 'ACCEPTED' && ['confirmed', 'waiting'].includes(meetingPhase(prior)) && Date.now() < prior.start) {
+      leavingMember.status = 'CANCELLED';
+      prior.travel = '';
+      delete prior.arrivedAt;
+      syncWaitlist();
+      save();
+      render();
+    }
+    showMeeting(id);
+  };
+  if ($('#cancelPulseGroup')) $('#cancelPulseGroup').onclick = () => confirmCancelPost(group);
   if ($('#cancelPulseMeeting')) $('#cancelPulseMeeting').onclick = () => {
     prior.cancelled = true;
     save();
@@ -267,7 +355,7 @@ function showMeeting(id) {
   if ($('#meetingNoteForm')) $('#meetingNoteForm').onsubmit = event => {
     event.preventDefault();
     const note = $('#meetingNote').value.trim();
-    if (note && !meetingCancelled(prior) && PulseModel.canSendNote(prior, Date.now())) {
+    if (note && meetingPhase(prior) === 'confirmed' && PulseModel.canSendNote(prior, Date.now())) {
       prior.notes = [...prior.notes, note].slice(-8);
       save();
     }
@@ -278,7 +366,7 @@ function showMeeting(id) {
 function pruneMeetingNotes(now = Date.now()) {
   let changed = false;
   for (const meeting of state.meetings) if (meeting.notes.length &&
-      (meetingCancelled(meeting) || !PulseModel.canSendNote(meeting, now))) {
+      (meetingPhase(meeting) !== 'confirmed' || !PulseModel.canSendNote(meeting, now))) {
     meeting.notes = [];
     changed = true;
   }
@@ -289,15 +377,17 @@ function pruneMeetingNotes(now = Date.now()) {
 function updatePulseTimers() {
   const now = Date.now();
   $$('[data-countdown]').forEach(item => { item.textContent = timeRemaining(Number(item.dataset.countdown), now); });
-  if (state.availability && !PulseModel.available(state.availability, now)) {
-    state.availability = null;
-    save();
-    renderPulse();
-  }
+  const modalOpen = $('#modal').open;
+  const offerView = modalOpen && $('#pulseOfferView');
+  const previous = state.availability;
+  syncPulseAvailability(now);
+  if (state.availability !== previous) renderPulse();
+  if (offerView && (!state.availability || offerView.dataset.area !== state.availability.area ||
+      offerView.dataset.start && Number(offerView.dataset.start) <= now)) showPulseAvailability();
   pruneMeetingNotes(now);
-  if ($('#meetingNoteForm')) {
+  if (modalOpen && $('#meetingNoteForm')) {
     const active = state.meetings.find(meeting => meeting.id === $('#meetingBack')?.dataset.meeting);
-    if (active && (meetingCancelled(active) || !PulseModel.canSendNote(active, now))) showMeeting(active.id);
+    if (active && (meetingPhase(active) !== 'confirmed' || !PulseModel.canSendNote(active, now))) showMeeting(active.id);
   }
 }
 
@@ -305,18 +395,17 @@ function pulseWeekLabel(now = Date.now()) {
   const start = new Date(now);
   start.setHours(0, 0, 0, 0);
   start.setDate(start.getDate() - start.getDay());
-  const people = new Set(state.meetings.filter(meeting => !meetingCancelled(meeting) && meeting.arrivedAt >= start.getTime())
-    .flatMap(meeting => meeting.people.map(person => person.id || person.name)));
-  return people.size === 1 ? 'השבוע הגעת למפגש עם שכן אחד בהדגמה' :
-    `השבוע הגעת למפגשים עם ${people.size} שכנים בהדגמה`;
+  const count = state.meetings.filter(meeting => meetingPhase(meeting) === 'confirmed' &&
+    meeting.arrivedAt >= start.getTime()).length;
+  return count === 1 ? 'השבוע סימנת הגעה למפגש אחד בדמו' :
+    `השבוע סימנת הגעה ל־${count} מפגשים בדמו`;
 }
 
 function pulseTodayMarkup() {
   const today = new Date().toDateString();
   const items = state.meetings.filter(meeting => meeting.start >= Date.now() ||
     new Date(meeting.start).toDateString() === today).map(meeting => `<li class="workflow-item">
-      <div><strong>${esc(meeting.title)}</strong><small>${meetingCancelled(meeting) ? 'בוטל' :
-        esc(meeting.travel || 'נקבע')} · ${esc(dateLabel(meeting.start))}</small></div>
+      <div><strong>${esc(meeting.title)}</strong><small>${esc(meetingStatus(meeting))} · ${esc(dateLabel(meeting.start))}</small></div>
       <button class="secondary" data-meeting="${esc(meeting.id)}">פתיחת כרטיס מפגש</button>
     </li>`);
   if (PulseModel.available(state.availability, Date.now())) {
