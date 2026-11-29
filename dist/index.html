@@ -7,7 +7,7 @@
   <title>כאן ועכשיו | ORBIT</title>
   <link rel="stylesheet" href="style.css">
 </head>
-<body class="botanical-home">
+<body class="botanical-home neighborhood-pulse">
   <header>
     <a href="#" class="brand" aria-label="כאן ועכשיו — בית">
       <img src="art/garden-mark.webp" width="42" height="45" alt="">
@@ -23,30 +23,33 @@
   </header>
   <main>
     <section class="intro" aria-labelledby="search-title">
-      <h1 id="search-title">מה בא לך עכשיו?</h1>
-      <div class="find-actions">
-        <form id="searchForm" class="search" role="search">
-          <button aria-label="חיפוש"><span class="search-icon" aria-hidden="true"></span></button>
-          <input id="search" aria-label="חיפוש פעילויות" placeholder="חיפוש פעילות" autocomplete="off">
-        </form>
-        <button id="matchStart" class="match-start" type="button">מצאו לי התאמה <span aria-hidden="true">‹</span></button>
+      <h1 id="search-title">מה קורה בשכונה?</h1>
+      <div class="pulse-actions">
+        <button id="pulseStart" class="pulse-primary" type="button">אני פנוי/ה עכשיו</button>
+        <div id="pulseStatus" role="status" hidden></div>
       </div>
-      <div class="intent-actions">
-        <button id="needBtn"><span aria-hidden="true">+</span> אני צריך</button>
-        <button id="offerBtn"><span aria-hidden="true">+</span> אני מציע</button>
-      </div>
+      <form id="searchForm" class="search pulse-search" role="search">
+        <input id="search" aria-label="מה בא לך לעשות?" maxlength="200" placeholder="יש לי שעה, בא לי קפה…" autocomplete="off">
+        <button aria-label="התאמה לפי הכוונה"><span class="search-icon" aria-hidden="true"></span></button>
+      </form>
     </section>
     <section class="discovery" aria-label="גילוי פעילויות">
-      <div class="discovery-controls">
-        <div class="filters" aria-label="סינון פעילויות">
-          <button data-mode="you" class="active">הכול</button>
-          <button data-mode="now">עכשיו</button>
-          <button data-mode="near">באזור שלי</button>
-        </div>
-        <div class="view-toggle" aria-label="אופן תצוגה">
-          <button id="orbitView" class="selected" aria-pressed="true">ORBIT</button>
-          <button id="feedView" aria-pressed="false">רשימה</button>
-        </div>
+      <div class="pulse-heading">
+        <h2><span class="pulse-dot" aria-hidden="true"></span><span id="pulseCount"></span></h2>
+        <details class="pulse-filter">
+          <summary>סינון ותצוגה</summary>
+          <div class="discovery-controls">
+            <div class="filters" aria-label="סינון פעילויות">
+              <button data-mode="you" class="active">הכול</button>
+              <button data-mode="now">עכשיו</button>
+              <button data-mode="near">באזור שלי</button>
+            </div>
+            <div class="view-toggle" aria-label="אופן תצוגה">
+              <button id="orbitView" class="selected" aria-pressed="true">ORBIT</button>
+              <button id="feedView" aria-pressed="false">רשימה</button>
+            </div>
+          </div>
+        </details>
       </div>
       <div id="matchContext" hidden></div>
       <p id="resultCount" class="visually-hidden" role="status"></p>
@@ -72,6 +75,8 @@
   </dialog>
   <div id="toast" role="status" aria-live="polite"></div>
   <script src="demo-model.js"></script>
+  <script src="pulse-model.js"></script>
+  <script src="pulse-ui.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
