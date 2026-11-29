@@ -1293,3 +1293,170 @@ header,
   margin-block: 8px;
   font-size: .82rem;
 }
+
+/* Neighborhood pulse */
+.neighborhood-pulse .intro {
+  align-items: start;
+}
+
+.pulse-actions {
+  display: grid;
+  gap: 5px;
+}
+
+.pulse-primary {
+  display: block;
+  width: 100%;
+  min-height: 50px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  background: var(--plant);
+  color: #fff;
+  font-weight: 850;
+  font-size: 1.03rem;
+}
+
+#pulseStatus {
+  padding-inline: 4px;
+  color: var(--plant-dark);
+  font-size: .8rem;
+}
+
+.pulse-search {
+  align-self: start;
+}
+
+.pulse-heading {
+  display: flex;
+  position: relative;
+  justify-content: space-between;
+  align-items: center;
+  gap: 9px;
+  border-block-start: 1px solid var(--garden-border);
+  min-height: 42px;
+}
+
+.pulse-heading h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 1rem;
+}
+
+.pulse-dot,
+.presence-dot {
+  display: inline-block;
+  background: #42815f;
+  border-radius: 50%;
+}
+
+.pulse-dot {
+  height: 9px;
+  width: 9px;
+  box-shadow: 0 0 0 3px #42815f24;
+}
+
+.presence-dot {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  box-shadow: 0 0 0 3px #42815f20;
+  pointer-events: none;
+}
+
+.pulse-filter summary {
+  cursor: pointer;
+  color: var(--plant-dark);
+  font-size: .8rem;
+  border: 1px solid var(--garden-border);
+  border-radius: 999px;
+  padding: 6px 8px;
+}
+
+.pulse-filter[open] .discovery-controls {
+  position: absolute;
+  z-index: 2;
+  inset-inline: 0;
+  top: 100%;
+  background: #fff8ee;
+  border: 1px solid var(--garden-border);
+  box-shadow: 0 4px 12px #3b2b181a;
+  border-radius: 13px;
+  padding: 8px;
+}
+
+.pulse-orbit .bubble.is-ending {
+  opacity: .78;
+}
+
+.pulse-orbit .bubble.is-joining {
+  animation: join-pulse 650ms ease-out;
+}
+
+@keyframes join-pulse {
+  50% { scale: 1.06; box-shadow: 0 0 0 5px #d69b5150; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pulse-orbit .bubble.is-joining { animation: none; }
+}
+
+.reduce-motion .pulse-orbit .bubble.is-joining { animation: none; }
+
+.pulse-people,
+.pulse-choice-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pulse-choice-grid > * { flex: 1; }
+
+.pulse-people {
+  list-style: none;
+  padding: 0;
+  margin: 6px 0;
+}
+
+.pulse-person {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border-radius: 999px;
+  padding: 4px 7px;
+  color: var(--plant-dark);
+  background: var(--garden-sage);
+  font-size: .8rem;
+}
+
+.pulse-person small { display: block; font-size: .7rem; }
+
+.pulse-initial {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #d0e0c8;
+  min-width: 23px;
+  height: 23px;
+  font-weight: 750;
+}
+
+.activity-people {
+  margin-block: 9px;
+  font-size: .88rem;
+}
+
+.activity-people .hint { margin: 5px 0; }
+
+#suggestOpening { margin-block: 0 8px; }
+#meetingProposal > .primary { margin-block: 8px 0; }
+#meetingNotes { margin-block: 12px; }
+#meetingNotes li { font-size: .9rem; }
+.pulse-trip [aria-pressed="true"] { background: var(--garden-sage); }
+
+@media (max-width: 740px) {
+  .neighborhood-pulse .intro { gap: 7px; }
+  .neighborhood-pulse .pulse-search { min-height: 44px; }
+  .neighborhood-pulse main { row-gap: 10px; }
+}

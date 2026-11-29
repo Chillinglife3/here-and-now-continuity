@@ -16,7 +16,7 @@ const DemoModel = (() => {
     const area = ['מרכז ראשון', 'רקפות', 'נחלת יהודה', 'חולון', 'אונליין', 'ראשון לציון'].find(item => text.includes(item));
     let time = 'היום';
     if (/מחר/.test(text)) time = 'מחר';
-    else if (/עכשיו|שעה פנויה|בדקות הקרובות/.test(text)) time = 'עכשיו';
+    else if (/עכשיו|שעה פנויה|יש לי (?:רק )?שעה|בדקות הקרובות/.test(text)) time = 'עכשיו';
     else if (/בשעה הקרובה/.test(text)) time = 'בשעה הקרובה';
     return {category: category?.id || 'social', kind: category?.kind || 'social', time, area: area || defaultArea,
       type: /אני מציע|אני מציעה|יכול לעזור|יכולה לעזור|יש לי.{0,26}להשאיל/.test(text) ? 'OFFER' : 'NEED'};
